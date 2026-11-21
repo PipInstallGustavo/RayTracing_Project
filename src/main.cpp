@@ -1,0 +1,98 @@
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <memory>
+#include "renderer.h"
+#include "demo_objects.h"
+#ifdef USE_SDL
+#include <SDL2/SDL.h>
+#endif
+
+static void writePPM(const std::string& path, const std::vector<uint8_t>& img, int W, int H) {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    if (!f) { std::perror("fopen"); return; }
+    std::fprintf(f, "P6\n%d %d\n255\n", W, H);
+    std::fwrite(img.data(), 1, img.size(), f);
+    std::fclose(f);
+}
+
+int main(int argc, char** argv) {
+    RenderSettings cfg;
+    std::string out = "saida.ppm";
+    bool useSDL = false;
+    for (int i = 1; i < argc; ++i) {
+        if (!std::strcmp(argv[i], "-w") && i + 1 < argc) cfg.width = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "-h") && i + 1 < argc) cfg.height = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "-aa") && i + 1 < argc) cfg.aa = std::atoi(argv[++i]);
+        else if (!std::strcmp(argv[i], "-o") && i + 1 < argc) out = argv[++i];
+        else if (!std::strcmp(argv[i], "--no-shadows")) cfg.shadows = false;
+        else if (!std::strcmp(argv[i], "--sdl")) useSDL = true;
+    }
+
+    // ---- Materiais (>= 4 distintos) ----
+    auto mk = [](glm::vec3 kd, glm::vec3 ks, float ka, float sh) {
+        auto m = std::make_unique<Material>(); m->kd = kd; m->ks = ks; m->ka = ka; m->shininess = sh; return m; };
+    auto red   = mk({0.85f, 0.15f, 0.12f}, {0.8f, 0.8f, 0.8f}, 0.25f, 64);     // plastico brilhante
+    auto blue  = mk({0.15f, 0.30f, 0.85f}, {0.9f, 0.9f, 0.9f}, 0.20f, 200);    // muito polido
+    auto green = mk({0.20f, 0.65f, 0.25f}, {0.05f, 0.05f, 0.05f}, 0.25f, 4);   // fosco
+    auto gold  = mk({0.90f, 0.70f, 0.20f}, {1.0f, 0.9f, 0.5f}, 0.20f, 100);    // metalico
+    auto checker = std::make_unique<CheckerMaterial>(); checker->ks = {0.1f, 0.1f, 0.1f}; checker->ka = 0.25f;
+
+    // ---- Cena (tudo no primeiro octante) ----
+    Scene scene;
+    scene.add(std::make_unique<DemoFloor>(0.0f, 10.0f, checker.get()));
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(3.0f, 1.0f, 3.5f), 1.0f, red.get()));
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(5.5f, 1.5f, 5.0f), 1.5f, blue.get()));
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(7.8f, 0.8f, 3.0f), 0.8f, green.get()));
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(4.2f, 0.5f, 7.5f), 0.5f, gold.get()));
+
+    // ---- Luzes: ambiente, pontual, direcional e spot ----
+    scene.lights.push_back(Light::Ambient({1, 1, 1}, 0.35f));
+    scene.lights.push_back(Light::Point({1.5f, 6.0f, 8.0f}, {1.0f, 0.95f, 0.85f}, 0.75f));
+    scene.lights.push_back(Light::Directional({-0.4f, -1.0f, -0.6f}, {0.55f, 0.65f, 1.0f}, 0.25f));
+    scene.lights.push_back(Light::Spot({9.0f, 7.0f, 9.0f}, glm::vec3(5.5f, 0.5f, 4.5f) - glm::vec3(9.0f, 7.0f, 9.0f),
+                                       10.0f, 22.0f, {1.0f, 0.9f, 0.7f}, 1.2f));
+
+    // ---- Camera ----
+    Camera cam;
+    cam.eye = {5.0f, 5.5f, 15.0f};
+    cam.at  = {5.0f, 1.0f, 5.0f};
+    cam.up  = {0, 1, 0};
+    cam.d   = 2.0f;
+    cam.xmin = -1.2f; cam.xmax = 1.2f; cam.ymin = -1.2f; cam.ymax = 1.2f;
+
+    Renderer renderer(scene, cfg);
+    auto img = renderer.render(cam);
+    writePPM(out, img, cfg.width, cfg.height);
+    std::printf("Imagem %dx%d (aa=%dx%d, sombras=%s) salva em %s\n", cfg.width, cfg.height,
+                cfg.aa, cfg.aa, cfg.shadows ? "on" : "off", out.c_str());
+
+#ifdef USE_SDL
+    if (useSDL) {
+        SDL_Init(SDL_INIT_VIDEO);
+        SDL_Window* win = SDL_CreateWindow("Ray Casting", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                           cfg.width, cfg.height, 0);
+        SDL_Renderer* sr = SDL_CreateRenderer(win, -1, 0);
+        SDL_Texture* tex = SDL_CreateTexture(sr, SDL_PIXELFORMAT_RGB24, SDL_TEXTUREACCESS_STATIC,
+                                             cfg.width, cfg.height);
+        SDL_UpdateTexture(tex, nullptr, img.data(), cfg.width * 3);
+        SDL_RenderCopy(sr, tex, nullptr, nullptr); SDL_RenderPresent(sr);
+        bool run = true;
+        SDL_Event e;
+        while (run && SDL_WaitEvent(&e)) {
+            if (e.type == SDL_QUIT) run = false;
+            else if (e.type == SDL_MOUSEBUTTONDOWN) {   // demonstra o gancho de PICK
+                const void* o = renderer.pick(cam, e.button.x, e.button.y);
+                std::printf("pick (%d,%d) -> %p\n", e.button.x, e.button.y, o);
+            }
+            SDL_RenderCopy(sr, tex, nullptr, nullptr); SDL_RenderPresent(sr);
+        }
+        SDL_DestroyWindow(win);
+        SDL_Quit();
+    }
+#else
+    if (useSDL) std::fprintf(stderr, "Compilado sem SDL2; use -DUSE_SDL=ON no CMake.\n");
+#endif
+    return 0;
+}
