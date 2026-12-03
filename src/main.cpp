@@ -5,6 +5,7 @@
 #include <memory>
 #include "renderer.h"
 #include "demo_objects.h"
+#include <glm/gtc/matrix_transform.hpp>
 #ifdef USE_SDL
 #include <SDL2/SDL.h>
 #endif
@@ -32,20 +33,69 @@ int main(int argc, char** argv) {
 
     // ---- Materiais (>= 4 distintos) ----
     auto mk = [](glm::vec3 kd, glm::vec3 ks, float ka, float sh) {
-        auto m = std::make_unique<Material>(); m->kd = kd; m->ks = ks; m->ka = ka; m->shininess = sh; return m; };
+    auto m = std::make_unique<Material>(); m->kd = kd; m->ks = ks; m->ka = ka; m->shininess = sh; return m; };
     auto red   = mk({0.85f, 0.15f, 0.12f}, {0.8f, 0.8f, 0.8f}, 0.25f, 64);     // plastico brilhante
     auto blue  = mk({0.15f, 0.30f, 0.85f}, {0.9f, 0.9f, 0.9f}, 0.20f, 200);    // muito polido
     auto green = mk({0.20f, 0.65f, 0.25f}, {0.05f, 0.05f, 0.05f}, 0.25f, 4);   // fosco
     auto gold  = mk({0.90f, 0.70f, 0.20f}, {1.0f, 0.9f, 0.5f}, 0.20f, 100);    // metalico
     auto checker = std::make_unique<CheckerMaterial>(); checker->ks = {0.1f, 0.1f, 0.1f}; checker->ka = 0.25f;
+    auto sandMat = std::make_unique<SandMaterial>();
+    auto wetSand = mk({0.65f, 0.55f, 0.35f}, {0.1f, 0.1f, 0.1f}, 0.3f, 10);
+    sandMat->ks = {0.0f, 0.0f, 0.0f}; // Areia não tem brilho (especular zero)
+    sandMat->ka = 0.3f; 
 
     // ---- Cena (tudo no primeiro octante) ----
     Scene scene;
-    scene.add(std::make_unique<DemoFloor>(0.0f, 10.0f, checker.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(3.0f, 1.0f, 3.5f), 1.0f, red.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(5.5f, 1.5f, 5.0f), 1.5f, blue.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(7.8f, 0.8f, 3.0f), 0.8f, green.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(4.2f, 0.5f, 7.5f), 0.5f, gold.get()));
+
+        
+    // 1. Chão de areia
+    //scene.add(std::make_unique<DemoFloor>(0.0f, 10.0f, checker.get()));
+    scene.add(std::make_unique<DemoFloor>(0.0f, 20.0f, sandMat.get()));
+
+    //2. Cabeça do boneco
+    //scene.add(std::make_unique<DemoSphere>(glm::vec3(10.0f, 4.0f, 10.0f), 1.0f, red.get()));
+    // 3. Cabeça do Boneco (Esfera normal, só transladada)
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(10.0f, 3.5f, 10.0f), 1.0f, sandMat.get()));
+    
+
+    // 3. Tronco do boneco (Cilindro)
+    // Center em (10, 1, 10), raio 1.0, altura 2.0
+    //scene.add(std::make_unique<Cylinder>(glm::vec3(10.0f, 1.0f, 10.0f), 1.0f, 2.0f, sandMat.get()));
+    scene.add(std::make_unique<Cylinder>(glm::vec3(10.0f, 0.0f, 10.0f), 1.2f, 2.5f, sandMat.get()));
+    
+
+
+    // 4. Chapéu do boneco (Cone)
+    // BaseCenter em (10, 5, 10), raio 1.5, altura 2.0
+    // (A base fica no topo da cabeça, que está em y=5.0)
+    //scene.add(std::make_unique<Cone>(glm::vec3(10.0f, 5.5f, 10.0f), 1.2f, 2.0f, red.get()));
+
+    auto chapeuMalha = std::make_unique<Mesh>(red.get());
+    // Cria o cone na origem local (0,0,0) com altura 1.5
+    chapeuMalha->makeCone(glm::vec3(0,0,0), 1.0f, 1.8f, 24); 
+
+    // Posiciona e inclina
+    glm::mat4 transformHat = glm::translate(glm::mat4(1.0f), glm::vec3(10.0f, 4.4f, 10.0f));
+    transformHat = glm::rotate(transformHat, glm::radians(15.0f), glm::vec3(0, 0, 1));
+
+    scene.add(std::make_unique<TransformedObject>(std::move(chapeuMalha), transformHat));
+
+    // 5. Castelo (Malha)
+    auto casteloBase = std::make_unique<Mesh>(wetSand.get());
+    casteloBase->makePyramid(glm::vec3(0,0,0), 1.0f, 2.0f); // Base na origem
+    glm::mat4 transformCastle = glm::translate(glm::mat4(1.0f), glm::vec3(4.5f, 0.0f, 9.0f));
+    scene.add(std::make_unique<TransformedObject>(std::move(casteloBase), transformCastle));
+
+    // Bola de Praia Azul (na frente e à direita do boneco)
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(11.5f, 0.8f, 13.0f), 0.8f, blue.get()));
+
+    // Balde Verde
+    scene.add(std::make_unique<Cylinder>(glm::vec3(5.0f, 0.0f, 6.0f), 0.6f, 0.9f, green.get()));
+
+
+    //scene.add(std::make_unique<DemoSphere>(glm::vec3(5.5f, 1.5f, 5.0f), 1.5f, blue.get()));
+    //scene.add(std::make_unique<DemoSphere>(glm::vec3(7.8f, 0.8f, 3.0f), 0.8f, green.get()));
+    //scene.add(std::make_unique<DemoSphere>(glm::vec3(4.2f, 0.5f, 7.5f), 0.5f, gold.get()));
 
     // ---- Luzes: ambiente, pontual, direcional e spot ----
     scene.lights.push_back(Light::Ambient({1, 1, 1}, 0.35f));
@@ -56,8 +106,8 @@ int main(int argc, char** argv) {
 
     // ---- Camera ----
     Camera cam;
-    cam.eye = {5.0f, 5.5f, 15.0f};
-    cam.at  = {5.0f, 1.0f, 5.0f};
+    cam.eye = {8.0f, 8.0f, 22.0f};
+    cam.at  = {8.0f, 2.0f, 8.0f};
     cam.up  = {0, 1, 0};
     cam.d   = 2.0f;
     cam.xmin = -1.2f; cam.xmax = 1.2f; cam.ymin = -1.2f; cam.ymax = 1.2f;
