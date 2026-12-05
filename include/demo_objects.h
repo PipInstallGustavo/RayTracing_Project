@@ -337,3 +337,30 @@ struct TransformedObject : Hittable {
         return false;
     }
 };
+
+// --- PLANO INFINITO (Perfeito para o mar) ---
+struct InfinitePlane : Hittable {
+    glm::vec3 normal;
+    float d; // distância da origem
+    const Material* mat;
+
+    InfinitePlane(glm::vec3 n, float d, const Material* m) : normal(n), d(d), mat(m) {}
+
+    bool intersect(const Ray& ray, float tmin, float tmax, HitRecord& rec) const override {
+        float denom = glm::dot(normal, ray.dir);
+        if (std::fabs(denom) < 1e-8f) return false; // Raio paralelo ao plano
+        
+        float t = (d - glm::dot(normal, ray.origin)) / denom;
+        if (t < tmin || t > tmax) return false;
+        
+        rec.t = t;
+        rec.point = ray.at(t);
+        rec.normal = normal;
+        rec.material = mat;
+        rec.object = this;
+        // Coordenadas de textura simples (baseadas na posição no mundo)
+        rec.u = rec.point.x * 0.1f;
+        rec.v = rec.point.z * 0.1f;
+        return true;
+    }
+};

@@ -22,6 +22,7 @@ int main(int argc, char** argv) {
     RenderSettings cfg;
     std::string out = "saida.ppm";
     bool useSDL = false;
+    cfg.background = glm::vec3(0.4f, 0.7f, 1.0f);
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "-w") && i + 1 < argc) cfg.width = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "-h") && i + 1 < argc) cfg.height = std::atoi(argv[++i]);
@@ -43,6 +44,8 @@ int main(int argc, char** argv) {
     auto wetSand = mk({0.65f, 0.55f, 0.35f}, {0.1f, 0.1f, 0.1f}, 0.3f, 10);
     sandMat->ks = {0.0f, 0.0f, 0.0f}; // Areia não tem brilho (especular zero)
     sandMat->ka = 0.3f; 
+    // Material do Coco (Marrom escuro e fosco)
+    auto cocoMat = mk({0.35f, 0.2f, 0.1f}, {0.1f, 0.1f, 0.1f}, 0.2f, 10);
 
     // ---- Cena (tudo no primeiro octante) ----
     Scene scene;
@@ -50,7 +53,12 @@ int main(int argc, char** argv) {
         
     // 1. Chão de areia
     //scene.add(std::make_unique<DemoFloor>(0.0f, 10.0f, checker.get()));
-    scene.add(std::make_unique<DemoFloor>(0.0f, 20.0f, sandMat.get()));
+    //scene.add(std::make_unique<DemoFloor>(0.0f, 100.0f, sandMat.get()));
+        // Areia (Movida para a esquerda para cobrir o canto e não aparecer a água)
+    auto sandFloor = std::make_unique<DemoFloor>(0.0f, 100.0f, sandMat.get());
+    // Move a areia 30 unidades para a esquerda (X=-30) e 30 para trás (Z=-30) para cobrir a quina
+    glm::mat4 transformAreia = glm::translate(glm::mat4(1.0f), glm::vec3(-30.0f, 0.0f, -30.0f)); 
+    scene.add(std::make_unique<TransformedObject>(std::move(sandFloor), transformAreia));
 
     //2. Cabeça do boneco
     //scene.add(std::make_unique<DemoSphere>(glm::vec3(10.0f, 4.0f, 10.0f), 1.0f, red.get()));
@@ -92,10 +100,33 @@ int main(int argc, char** argv) {
     // Balde Verde
     scene.add(std::make_unique<Cylinder>(glm::vec3(5.0f, 0.0f, 6.0f), 0.6f, 0.9f, green.get()));
 
+    // Coco na Praia
+    // Uma esfera simples, deitada no chão (y = raio = 0.4)
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(4.0f, 0.4f, 12.0f), 0.4f, cocoMat.get()));
+    
+    // Se quiser dar um charme, coloque um "canudo" (cilindro bem fininho) saindo dele:
+    scene.add(std::make_unique<Cylinder>(glm::vec3(4.0f, 0.7f, 12.0f), 0.05f, 0.5f, red.get()));
 
+    // Sol (Esfera amarela brilhante no céu)
+    auto sunMat = mk({1.0f, 0.8f, 0.2f}, {1.0f, 1.0f, 1.0f}, 1.0f, 10);
+    // Colocando em x=15, y=10, z=5 (Visível para a câmera)
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(5.0f, 10.0f, 5.0f), 2.0f, sunMat.get()));
+
+    
+    //Mar (Plano Infinito azul)
+    auto waterMat = mk({0.1f, 0.4f, 0.7f}, {0.9f, 0.9f, 0.9f}, 0.2f, 100);
+    // Normal apontando para cima (0,1,0), distância y = -0.05 (um pouquinho abaixo da areia)
+    scene.add(std::make_unique<InfinitePlane>(glm::vec3(0, 1, 0), -0.05f, waterMat.get()));
+
+
+
+
+    
     //scene.add(std::make_unique<DemoSphere>(glm::vec3(5.5f, 1.5f, 5.0f), 1.5f, blue.get()));
     //scene.add(std::make_unique<DemoSphere>(glm::vec3(7.8f, 0.8f, 3.0f), 0.8f, green.get()));
     //scene.add(std::make_unique<DemoSphere>(glm::vec3(4.2f, 0.5f, 7.5f), 0.5f, gold.get()));
+
+    
 
     // ---- Luzes: ambiente, pontual, direcional e spot ----
     scene.lights.push_back(Light::Ambient({1, 1, 1}, 0.35f));
@@ -106,11 +137,11 @@ int main(int argc, char** argv) {
 
     // ---- Camera ----
     Camera cam;
-    cam.eye = {8.0f, 8.0f, 22.0f};
+    cam.eye = {8.0f, 3.0f, 20.0f};
     cam.at  = {8.0f, 2.0f, 8.0f};
     cam.up  = {0, 1, 0};
     cam.d   = 2.0f;
-    cam.xmin = -1.2f; cam.xmax = 1.2f; cam.ymin = -1.2f; cam.ymax = 1.2f;
+    cam.xmin = -1.2f; cam.xmax = 1.3f; cam.ymin = -1.3f; cam.ymax = 1.3f;
 
     Renderer renderer(scene, cfg);
     auto img = renderer.render(cam);
