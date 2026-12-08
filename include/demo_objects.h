@@ -7,6 +7,10 @@
 #include <cmath>
 #include "hittable.h"
 #include <vector>
+#include <fstream>
+#include <iostream>
+#include <string>
+
 
 struct CheckerMaterial : Material {
     glm::vec3 c1{0.9f, 0.9f, 0.9f}, c2{0.15f, 0.15f, 0.2f};
@@ -61,7 +65,9 @@ struct DemoFloor : Hittable {
         glm::vec3 p = ray.at(t);
         if (p.x < 0 || p.x > size || p.z < 0 || p.z > size) return false;
         rec.t = t; rec.point = p; rec.normal = glm::vec3(0, 1, 0);
-        rec.u = p.x; rec.v = p.z; rec.material = mat; rec.object = this;
+        rec.u = p.x; 
+        rec.v = p.z; 
+        rec.material = mat; rec.object = this;
         return true;
     }
 };
@@ -362,5 +368,60 @@ struct InfinitePlane : Hittable {
         rec.u = rec.point.x * 0.1f;
         rec.v = rec.point.z * 0.1f;
         return true;
+    }
+};
+
+struct ImageTextureMaterial : Material {
+    std::vector<glm::vec3> pixels;
+    int width = 0, height = 0;
+    float scale = 1.0f; 
+
+    ImageTextureMaterial(const std::string& filename) {
+        std::ifstream file(filename);
+        if (!file.is_open()) {
+            std::cerr << "Erro: Nao foi possivel abrir a textura " << filename << std::endl;
+            return;
+        }
+        std::string format;
+        file >> format;
+        if (format != "P3") {
+            std::cerr << "Erro: Apenas formato P3 (ASCII PPM) suportado." << std::endl;
+            return;
+        }
+        int maxVal;
+        file >> width >> height >> maxVal;
+        pixels.resize(width * height);
+        for (int i = 0; i < width * height; ++i) {
+            float r, g, b;
+            file >> r >> g >> b;
+            pixels[i] = glm::vec3(r / maxVal, g / maxVal, b / maxVal);
+        }
+        file.close();
+        std::cout << "Textura carregada: " << filename << " (" << width << "x" << height << ")" << std::endl;
+    }
+    /*
+    glm::vec3 diffuseAt(float u, float v) const override {
+        if (pixels.empty()) return glm::vec3(0.5f);
+        int x = std::max(0, std::min(width - 1, int(u * width)));
+        int y = std::max(0, std::min(height - 1, int(v * height)));
+        return pixels[y * width + x];
+    }
+    */
+    glm::vec3 diffuseAt(float u, float v) const override {
+        if (pixels.empty()) return glm::vec3(0.5f);
+        
+        // Escala a textura: 0.1 significa que 10 unidades do mundo = 1 imagem inteira
+        
+        // Pega apenas a parte fracionária (ex: 2.35 vira 0.35)
+        float u_repeat = std::fmod(u * scale, 1.0f);
+        float v_repeat = std::fmod(v * scale, 1.0f);
+        
+        // Garante que não fique negativo (por causa da areia movida para -30)
+        if (u_repeat < 0) u_repeat += 1.0f;
+        if (v_repeat < 0) v_repeat += 1.0f;
+
+        int x = std::max(0, std::min(width - 1, int(u_repeat * width)));
+        int y = std::max(0, std::min(height - 1, int(v_repeat * height)));
+        return pixels[y * width + x];
     }
 };

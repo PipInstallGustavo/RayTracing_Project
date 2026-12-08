@@ -46,12 +46,26 @@ int main(int argc, char** argv) {
     sandMat->ka = 0.3f; 
     // Material do Coco (Marrom escuro e fosco)
     auto cocoMat = mk({0.35f, 0.2f, 0.1f}, {0.1f, 0.1f, 0.1f}, 0.2f, 10);
+    // 1. Material para o Chão
+    auto sandFloorMat = std::make_unique<ImageTextureMaterial>("areia.ppm");
+    sandFloorMat->scale = 0.1f; 
+    sandFloorMat->ks = {0.0f, 0.0f, 0.0f};
+    sandFloorMat->ka = 0.3f;
+    
+    
+    // 2. Material para o Boneco
+    auto sandBodyMat = std::make_unique<ImageTextureMaterial>("areia.ppm");
+    sandBodyMat->scale = 1.5f; // Antes era 1.5
+    sandBodyMat->ks = {0.0f, 0.0f, 0.0f};
+    sandBodyMat->ka = 0.3f;
+    
 
     // ---- Cena (tudo no primeiro octante) ----
     Scene scene;
 
         
     // 1. Chão de areia
+    /*
     //scene.add(std::make_unique<DemoFloor>(0.0f, 10.0f, checker.get()));
     //scene.add(std::make_unique<DemoFloor>(0.0f, 100.0f, sandMat.get()));
         // Areia (Movida para a esquerda para cobrir o canto e não aparecer a água)
@@ -59,17 +73,27 @@ int main(int argc, char** argv) {
     // Move a areia 30 unidades para a esquerda (X=-30) e 30 para trás (Z=-30) para cobrir a quina
     glm::mat4 transformAreia = glm::translate(glm::mat4(1.0f), glm::vec3(-30.0f, 0.0f, -30.0f)); 
     scene.add(std::make_unique<TransformedObject>(std::move(sandFloor), transformAreia));
+    */
+        // 1. Chão de areia com textura de imagem
+    auto sandImgMat = std::make_unique<ImageTextureMaterial>("areia.ppm");
+    sandImgMat->ks = {0.0f, 0.0f, 0.0f}; 
+    sandImgMat->ka = 0.3f;
+
+    auto sandFloor = std::make_unique<DemoFloor>(0.0f, 100.0f, sandImgMat.get());
+    // Move a areia 30 unidades para a esquerda (X=-30) e 30 para trás (Z=-30) para cobrir a quina
+    glm::mat4 transformAreia = glm::translate(glm::mat4(1.0f), glm::vec3(-30.0f, 0.0f, -30.0f)); 
+    scene.add(std::make_unique<TransformedObject>(std::move(sandFloor), transformAreia));
 
     //2. Cabeça do boneco
     //scene.add(std::make_unique<DemoSphere>(glm::vec3(10.0f, 4.0f, 10.0f), 1.0f, red.get()));
     // 3. Cabeça do Boneco (Esfera normal, só transladada)
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(10.0f, 3.5f, 10.0f), 1.0f, sandMat.get()));
+    scene.add(std::make_unique<DemoSphere>(glm::vec3(10.0f, 3.5f, 10.0f), 1.0f, sandBodyMat.get()));
     
 
     // 3. Tronco do boneco (Cilindro)
     // Center em (10, 1, 10), raio 1.0, altura 2.0
     //scene.add(std::make_unique<Cylinder>(glm::vec3(10.0f, 1.0f, 10.0f), 1.0f, 2.0f, sandMat.get()));
-    scene.add(std::make_unique<Cylinder>(glm::vec3(10.0f, 0.0f, 10.0f), 1.2f, 2.5f, sandMat.get()));
+    scene.add(std::make_unique<Cylinder>(glm::vec3(10.0f, 0.0f, 10.0f), 1.2f, 2.5f, sandBodyMat.get()));
     
 
 
