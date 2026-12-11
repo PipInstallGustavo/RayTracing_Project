@@ -6,6 +6,7 @@
 #include "renderer.h"
 #include "demo_objects.h"
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/quaternion.hpp>
 #ifdef USE_SDL
 #include <SDL2/SDL.h>
 #endif
@@ -108,21 +109,38 @@ int main(int argc, char** argv) {
 
     // Posiciona e inclina
     glm::mat4 transformHat = glm::translate(glm::mat4(1.0f), glm::vec3(10.0f, 4.4f, 10.0f));
-    transformHat = glm::rotate(transformHat, glm::radians(15.0f), glm::vec3(0, 0, 1));
+    
+    // --- ROTAÇÃO EM EIXO ARBITRÁRIO (Quatérnios) ---
+    glm::vec3 eixoArbitrario = glm::normalize(glm::vec3(1.0f, 1.0f, 0.0f)); // Eixo diagonal
+    glm::quat q = glm::angleAxis(glm::radians(25.0f), eixoArbitrario);
+    glm::mat4 rotationMatrix = glm::mat4_cast(q);
+    
+    transformHat = transformHat * rotationMatrix;
 
     scene.add(std::make_unique<TransformedObject>(std::move(chapeuMalha), transformHat));
 
     // 5. Castelo (Malha)
     auto casteloBase = std::make_unique<Mesh>(wetSand.get());
     casteloBase->makePyramid(glm::vec3(0,0,0), 1.0f, 2.0f); // Base na origem
-    glm::mat4 transformCastle = glm::translate(glm::mat4(1.0f), glm::vec3(4.5f, 0.0f, 9.0f));
+    glm::mat4 transformCastle = glm::translate(glm::mat4(1.0f), glm::vec3(3.0f, 0.0f, 8.0f));
+
+    // --- CISALHAMENTO ---
+    glm::mat4 shearMatrix(1.0f);
+    shearMatrix[1][0] = 0.5f; // Puxa o topo (Y) para o lado (X)
+    transformCastle = transformCastle * shearMatrix;
+
     scene.add(std::make_unique<TransformedObject>(std::move(casteloBase), transformCastle));
+    
 
     // Bola de Praia Azul (na frente e à direita do boneco)
     scene.add(std::make_unique<DemoSphere>(glm::vec3(11.5f, 0.8f, 13.0f), 0.8f, blue.get()));
 
     // Balde Verde
-    scene.add(std::make_unique<Cylinder>(glm::vec3(5.0f, 0.0f, 6.0f), 0.6f, 0.9f, green.get()));
+    auto baldeBase = std::make_unique<Cylinder>(glm::vec3(0,0,0), 0.6f, 0.9f, green.get());
+    glm::mat4 transformBalde = glm::translate(glm::mat4(1.0f), glm::vec3(5.0f, 0.0f, 6.0f));
+    // Escala: alarga no X e Z (1.5) e achata no Y (0.4)
+    transformBalde = glm::scale(transformBalde, glm::vec3(1.0f, 1.0f, 1.0f)); 
+    scene.add(std::make_unique<TransformedObject>(std::move(baldeBase), transformBalde));
 
     // Coco na Praia
     // Uma esfera simples, deitada no chão (y = raio = 0.4)
@@ -156,8 +174,21 @@ int main(int argc, char** argv) {
     scene.lights.push_back(Light::Ambient({1, 1, 1}, 0.35f));
     scene.lights.push_back(Light::Point({1.5f, 6.0f, 8.0f}, {1.0f, 0.95f, 0.85f}, 0.75f));
     scene.lights.push_back(Light::Directional({-0.4f, -1.0f, -0.6f}, {0.55f, 0.65f, 1.0f}, 0.25f));
+    /*
     scene.lights.push_back(Light::Spot({9.0f, 7.0f, 9.0f}, glm::vec3(5.5f, 0.5f, 4.5f) - glm::vec3(9.0f, 7.0f, 9.0f),
                                        10.0f, 22.0f, {1.0f, 0.9f, 0.7f}, 1.2f));
+    */
+
+    // Spot Light (Holofote apontando para o boneco)
+    // Posição: (10.0, 8.0, 5.0) - Na frente e no alto
+    // Alvo: (10.0, 2.0, 10.0) - O meio do boneco
+    scene.lights.push_back(Light::Spot(
+        glm::vec3(10.0f, 8.0f, 5.0f),                   // Posição da luz
+        glm::vec3(10.0f, 2.0f, 10.0f) - glm::vec3(10.0f, 8.0f, 5.0f), // Direção (Alvo - Posição)
+        15.0f, 25.0f,                                   // Ângulos (Inner e Outer em graus)
+        {0.8f, 0.8f, 1.0f},                             // Cor (um azul clarinho para dar contraste)
+        2.0f                                            // Intensidade
+    ));
 
     // ---- Camera ----
     Camera cam;
