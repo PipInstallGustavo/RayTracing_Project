@@ -41,10 +41,26 @@ glm::vec3 Renderer::shade(const HitRecord& h, const Ray& ray) const {
     return color;
 }
 
+// glm::vec3 Renderer::trace(const Ray& ray) const {
+//     HitRecord hit;
+//     if (!scene.closestHit(ray, 1e-4f, std::numeric_limits<float>::infinity(), hit))
+//         return cfg.background;
+//     return shade(hit, ray);
+// }
+
 glm::vec3 Renderer::trace(const Ray& ray) const {
     HitRecord hit;
-    if (!scene.closestHit(ray, 1e-4f, std::numeric_limits<float>::infinity(), hit))
+    if (!scene.closestHit(ray, 1e-4f, std::numeric_limits<float>::infinity(), hit)) {
+        if (cfg.backgroundTexture) {
+            glm::vec3 d = glm::normalize(ray.dir);
+            // Mapeia a direção do raio (hemisfério superior) para coordenadas (u, v) de 0 a 1
+            float u = 0.5f + std::atan2(d.z, d.x) / (2.0f * 3.14159265f);
+            float dy = std::max(0.0f, std::min(1.0f, d.y));
+            float v = 1.0f - (std::asin(dy) / (3.14159265f * 0.5f));
+            return cfg.backgroundTexture->diffuseAt(u, v);
+        }
         return cfg.background;
+    }
     return shade(hit, ray);
 }
 

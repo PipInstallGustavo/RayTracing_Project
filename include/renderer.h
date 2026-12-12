@@ -11,6 +11,7 @@ struct RenderSettings {
     bool  gamma = true;
     float shadowBias = 1e-3f;
     glm::vec3  background{0.05f, 0.06f, 0.10f};
+    const Material* backgroundTexture = nullptr;
 };
 
 class Renderer {
