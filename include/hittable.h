@@ -8,8 +8,8 @@
 
 struct HitRecord {
     float t = 0;
-    glm::vec3 point{0.0f};
-    glm::vec3 normal{0.0f};                       // unitaria, voltada contra o raio
+    Vec3 point{0.0f};
+    Vec3 normal{0.0f};                  // unitaria, voltada contra o raio
     float u = 0, v = 0;                // coordenadas de textura
     const Material* material = nullptr;
     const void* object = nullptr;      // identifica o objeto atingido (util para o PICK)

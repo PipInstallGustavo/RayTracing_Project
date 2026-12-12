@@ -13,7 +13,13 @@ struct Vec3 {
     // Operadores básicos
     Vec3 operator+(const Vec3& v) const { return Vec3(x + v.x, y + v.y, z + v.z); }
     Vec3 operator-(const Vec3& v) const { return Vec3(x - v.x, y - v.y, z - v.z); }
+        
+    // Operador de negação (inverte o vetor)
+    Vec3 operator-() const { return Vec3(-x, -y, -z); }
+
     Vec3 operator*(float s) const { return Vec3(x * s, y * s, z * s); }
+    // Multiplicação componente por componente (usada para cores)
+    Vec3 operator*(const Vec3& v) const { return Vec3(x * v.x, y * v.y, z * v.z); }
     Vec3 operator/(float s) const { return Vec3(x / s, y / s, z / s); }
     
     // Operações acumuladas (+=, -=, *=)
@@ -66,6 +72,32 @@ struct Mat4 {
     const float& operator()(int col, int lin) const { return m[col][lin]; }
 };
 
+inline Vec3 transformPoint(const Mat4& mat, const Vec3& v) {
+    float x = mat.m[0][0] * v.x + mat.m[1][0] * v.y
+            + mat.m[2][0] * v.z + mat.m[3][0];
+
+    float y = mat.m[0][1] * v.x + mat.m[1][1] * v.y
+            + mat.m[2][1] * v.z + mat.m[3][1];
+
+    float z = mat.m[0][2] * v.x + mat.m[1][2] * v.y
+            + mat.m[2][2] * v.z + mat.m[3][2];
+
+    return Vec3(x, y, z);
+}
+
+inline Vec3 transformDirection(const Mat4& mat, const Vec3& v) {
+    float x = mat.m[0][0] * v.x + mat.m[1][0] * v.y
+            + mat.m[2][0] * v.z;
+
+    float y = mat.m[0][1] * v.x + mat.m[1][1] * v.y
+            + mat.m[2][1] * v.z;
+
+    float z = mat.m[0][2] * v.x + mat.m[1][2] * v.y
+            + mat.m[2][2] * v.z;
+
+    return Vec3(x, y, z);
+}
+
 // Multiplicação de Matriz 4x4
 inline Mat4 operator*(const Mat4& a, const Mat4& b) {
     Mat4 res;
@@ -86,12 +118,14 @@ inline Vec3 operator*(const Mat4& mat, const Vec3& v) {
     float x = mat.m[0][0] * v.x + mat.m[1][0] * v.y + mat.m[2][0] * v.z + mat.m[3][0];
     float y = mat.m[0][1] * v.x + mat.m[1][1] * v.y + mat.m[2][1] * v.z + mat.m[3][1];
     float z = mat.m[0][2] * v.x + mat.m[1][2] * v.y + mat.m[2][2] * v.z + mat.m[3][2];
-    float w = mat.m[0][3] * v.x + mat.m[1][3] * v.y + mat.m[2][3] * v.z + mat.m[3][3];
+    //float w = mat.m[0][3] * v.x + mat.m[1][3] * v.y + mat.m[2][3] * v.z + mat.m[3][3];
     
+    /*
     // Evita divisão por zero (normalização de coordenadas homogêneas)
     if (w != 0.0f) {
         x /= w; y /= w; z /= w;
     }
+    */
     return Vec3(x, y, z);
 }
 
@@ -109,7 +143,7 @@ inline Mat4 my_scale(float sx, float sy, float sz) {
     Mat4 res; // Começa como identidade
     res.m[0][0] = sx;
     res.m[1][1] = sy;
-    res.m[2][2] = sz;
+    res.m[1][2] = sz;
     return res;
 }
 
@@ -194,4 +228,15 @@ inline Mat4 my_inverse(const Mat4& mat) {
         invOut[i] = invOut[i] * det;
 
     return inv;
+}
+
+// Adicione no my_math.h
+inline float radians(float degrees) {
+    return degrees * 3.14159265f / 180.0f;
+}
+
+// Reflexão de um vetor em relação a uma normal
+// I = vetor incidente, N = normal
+inline Vec3 reflect(const Vec3& I, const Vec3& N) {
+    return I - N * (2.0f * dot(I, N));
 }

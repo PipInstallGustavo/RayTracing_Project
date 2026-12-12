@@ -5,11 +5,24 @@
 #include <memory>
 #include "renderer.h"
 #include "demo_objects.h"
-#include <glm/gtc/matrix_transform.hpp>
-#include <glm/gtc/quaternion.hpp>
+//#include <glm/gtc/matrix_transform.hpp>
+//#include <glm/gtc/quaternion.hpp>
+#include "my_math.h"
 #ifdef USE_SDL
 #include <SDL2/SDL.h>
 #endif
+
+
+// Como a função translate do GLM recebe uma matriz e um vetor, vamos criar uma versão nossa
+inline Mat4 translate(const Mat4& m, const Vec3& v) {
+    return m * my_translate(v.x, v.y, v.z);
+}
+inline Mat4 scale(const Mat4& m, const Vec3& v) {
+    return m * my_scale(v.x, v.y, v.z);
+}
+inline Mat4 rotate(const Mat4& m, float angle, const Vec3& axis) {
+    return m * my_rotate(angle, axis.x, axis.y, axis.z);
+}
 
 static void writePPM(const std::string& path, const std::vector<uint8_t>& img, int W, int H) {
     FILE* f = std::fopen(path.c_str(), "wb");
@@ -20,10 +33,12 @@ static void writePPM(const std::string& path, const std::vector<uint8_t>& img, i
 }
 
 int main(int argc, char** argv) {
+
+    
     RenderSettings cfg;
     std::string out = "saida.ppm";
     bool useSDL = false;
-    cfg.background = glm::vec3(0.4f, 0.7f, 1.0f);
+    cfg.background = Vec3(0.4f, 0.7f, 1.0f);
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "-w") && i + 1 < argc) cfg.width = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "-h") && i + 1 < argc) cfg.height = std::atoi(argv[++i]);
@@ -34,7 +49,7 @@ int main(int argc, char** argv) {
     }
 
     // ---- Materiais (>= 4 distintos) ----
-    auto mk = [](glm::vec3 kd, glm::vec3 ks, float ka, float sh) {
+    auto mk = [](Vec3 kd, Vec3 ks, float ka, float sh) {
     auto m = std::make_unique<Material>(); m->kd = kd; m->ks = ks; m->ka = ka; m->shininess = sh; return m; };
     auto red   = mk({0.85f, 0.15f, 0.12f}, {0.8f, 0.8f, 0.8f}, 0.25f, 64);     // plastico brilhante
     auto blue  = mk({0.15f, 0.30f, 0.85f}, {0.9f, 0.9f, 0.9f}, 0.20f, 200);    // muito polido
@@ -76,33 +91,39 @@ int main(int argc, char** argv) {
 
     auto sandFloor = std::make_unique<DemoFloor>(0.0f, 100.0f, sandImgMat.get());
     // Move a areia 30 unidades para a esquerda (X=-30) e 30 para trás (Z=-30) para cobrir a quina
-    glm::mat4 transformAreia = glm::translate(glm::mat4(1.0f), glm::vec3(-30.0f, 0.0f, -30.0f)); 
+    Mat4 transformAreia;
+
+    transformAreia(0, 0) = 2.0f;
+    transformAreia(1, 1) = 1.0f;
+    transformAreia(2, 2) = 2.0f;
+
+    transformAreia(3, 0) = -30.0f;
+    transformAreia(3, 2) = -30.0f;
     scene.add(std::make_unique<TransformedObject>(std::move(sandFloor), transformAreia));
 
+
     //2. Cabeça do boneco
-    //scene.add(std::make_unique<DemoSphere>(glm::vec3(10.0f, 4.0f, 10.0f), 1.0f, red.get()));
+    //scene.add(std::make_unique<DemoSphere>(Vec3(10.0f, 4.0f, 10.0f), 1.0f, red.get()));
     // 3. Cabeça do Boneco (Esfera normal, só transladada)
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(10.0f, 3.5f, 10.0f), 1.0f, sandBodyMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(10.0f, 3.5f, 10.0f), 1.0f, sandBodyMat.get()));
     
 
     // 3. Tronco do boneco (Cilindro)
     // Center em (10, 1, 10), raio 1.0, altura 2.0
-    //scene.add(std::make_unique<Cylinder>(glm::vec3(10.0f, 1.0f, 10.0f), 1.0f, 2.0f, sandMat.get()));
-    scene.add(std::make_unique<Cylinder>(glm::vec3(10.0f, 0.0f, 10.0f), 1.2f, 2.5f, sandBodyMat.get()));
+    //scene.add(std::make_unique<Cylinder>(Vec3(10.0f, 1.0f, 10.0f), 1.0f, 2.0f, sandMat.get()));
+    scene.add(std::make_unique<Cylinder>(Vec3(10.0f, 0.0f, 10.0f), 1.2f, 2.5f, sandBodyMat.get()));
 
     auto chapeuMalha = std::make_unique<Mesh>(red.get());
     // Cria o cone na origem local (0,0,0) com altura 1.5
-    chapeuMalha->makeCone(glm::vec3(0,0,0), 1.0f, 1.8f, 24); 
+    chapeuMalha->makeCone(Vec3(0,0,0), 1.0f, 1.8f, 24); 
 
     // Posiciona e inclina
-    glm::mat4 transformHat = glm::translate(glm::mat4(1.0f), glm::vec3(10.0f, 4.4f, 10.0f));
+    Mat4 transformHat = translate(Mat4(), Vec3(10.0f, 4.4f, 10.0f));
     
     // --- ROTAÇÃO EM EIXO ARBITRÁRIO (Quatérnios) ---
-    glm::vec3 eixoArbitrario = glm::normalize(glm::vec3(1.0f, 1.0f, 0.0f)); // Eixo diagonal
-    glm::quat q = glm::angleAxis(glm::radians(25.0f), eixoArbitrario);
-    glm::mat4 rotationMatrix = glm::mat4_cast(q);
-    
-    transformHat = transformHat * rotationMatrix;
+    Vec3 eixoArbitrario = normalize(Vec3(1.0f, 1.0f, 0.0f)); // Eixo diagonal
+    float anguloRad = 25.0f * 3.14159265f / 180.0f; // 
+    transformHat = transformHat * my_rotate(anguloRad, eixoArbitrario.x, eixoArbitrario.y, eixoArbitrario.z);
 
     scene.add(std::make_unique<TransformedObject>(std::move(chapeuMalha), transformHat));
 
@@ -110,22 +131,22 @@ int main(int argc, char** argv) {
     auto eyeMat = mk({0.05f, 0.05f, 0.05f}, {0.8f, 0.8f, 0.8f}, 0.2f, 80);
 
     // Olho esquerdo e olho direito (em Z = 10.92 para ficar encaixado na superfície da esfera)
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(9.65f, 3.75f, 10.92f), 0.12f, eyeMat.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(10.35f, 3.75f, 10.92f), 0.12f, eyeMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(9.65f, 3.75f, 10.92f), 0.12f, eyeMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(10.35f, 3.75f, 10.92f), 0.12f, eyeMat.get()));
 
     // ---- Bracinhos do Boneco (dois gravetos saindo do tronco) ----
     auto woodMat = mk({0.35f, 0.20f, 0.10f}, {0.1f, 0.1f, 0.1f}, 0.25f, 10);
 
     // Braço esquerdo (sai de X = 9.0, Y = 1.9 e aponta para fora)
-    auto bracoEsq = std::make_unique<Cylinder>(glm::vec3(0.0f, 0.0f, 0.0f), 0.10f, 1.8f, woodMat.get());
-    glm::mat4 tBracoEsq = glm::translate(glm::mat4(1.0f), glm::vec3(9.0f, 1.9f, 10.0f));
-    tBracoEsq = glm::rotate(tBracoEsq, glm::radians(65.0f), glm::vec3(0, 0, 1));
+    auto bracoEsq = std::make_unique<Cylinder>(Vec3(0.0f, 0.0f, 0.0f), 0.10f, 1.8f, woodMat.get());
+    Mat4 tBracoEsq = translate(Mat4(), Vec3(9.0f, 1.9f, 10.0f));
+    tBracoEsq = rotate(tBracoEsq, 65.0f * 3.14159265f / 180.0f, Vec3(0, 0, 1));   
     scene.add(std::make_unique<TransformedObject>(std::move(bracoEsq), tBracoEsq));
 
     // Braço direito (sai de X = 11.0, Y = 1.9 e aponta para fora)
-    auto bracoDir = std::make_unique<Cylinder>(glm::vec3(0.0f, 0.0f, 0.0f), 0.10f, 1.8f, woodMat.get());
-    glm::mat4 tBracoDir = glm::translate(glm::mat4(1.0f), glm::vec3(11.0f, 1.9f, 10.0f));
-    tBracoDir = glm::rotate(tBracoDir, glm::radians(-65.0f), glm::vec3(0, 0, 1));
+    auto bracoDir = std::make_unique<Cylinder>(Vec3(0.0f, 0.0f, 0.0f), 0.10f, 1.8f, woodMat.get());
+    Mat4 tBracoDir = translate(Mat4(), Vec3(11.0f, 1.9f, 10.0f));
+    tBracoDir = rotate(tBracoDir, radians(-65.0f), Vec3(0, 0, 1));
     scene.add(std::make_unique<TransformedObject>(std::move(bracoDir), tBracoDir));
 
 
@@ -136,8 +157,8 @@ int main(int argc, char** argv) {
     pedraMat->ka = 0.3f;
 
     auto PiramideBase = std::make_unique<Mesh>(pedraMat.get());
-    PiramideBase->makePyramid(glm::vec3(0,0,0), 1.5f, 2.5f); // Base na origem
-    glm::mat4 transformCastle = glm::translate(glm::mat4(1.0f), glm::vec3(4.5f, 0.0f, 9.0f));
+    PiramideBase->makePyramid(Vec3(0,0,0), 1.5f, 2.5f); // Base na origem
+    Mat4 transformCastle = translate(Mat4(), Vec3(4.5f, 0.0f, 9.0f));
     scene.add(std::make_unique<TransformedObject>(std::move(PiramideBase), transformCastle));
 
 
@@ -149,7 +170,7 @@ int main(int argc, char** argv) {
     bolaMat->shininess = 150.0f;
 
     // Bola de Praia (na frente e à direita do boneco)
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(11.5f, 0.8f, 13.0f), 0.8f, bolaMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(11.5f, 0.8f, 13.0f), 0.8f, bolaMat.get()));
 
 
 
@@ -157,43 +178,43 @@ int main(int argc, char** argv) {
 
     // Corpo do balde
     scene.add(std::make_unique<Cylinder>(
-        glm::vec3(8.0f, 0.0f, 14.0f),
+        Vec3(8.0f, 0.0f, 14.0f),
         0.48f, 0.68f, green.get()
     ));
 
     // Borda superior
     scene.add(std::make_unique<Cylinder>(
-        glm::vec3(8.0f, 0.62f, 14.0f),
+        Vec3(8.0f, 0.62f, 14.0f),
         0.54f, 0.09f, green.get()
     ));
 
     // Alça do balde
     scene.add(std::make_unique<Cylinder>(
-        glm::vec3(7.50f, 0.65f, 14.0f),
+        Vec3(7.50f, 0.65f, 14.0f),
         0.032f, 0.35f, gold.get()
     ));
 
     scene.add(std::make_unique<Cylinder>(
-        glm::vec3(8.50f, 0.65f, 14.0f),
+        Vec3(8.50f, 0.65f, 14.0f),
         0.032f, 0.35f, gold.get()
     ));
 
 
     // Coco na Praia
     // Uma esfera simples, deitada no chão (y = raio = 0.4)
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(4.0f, 0.4f, 12.0f), 0.4f, cocoMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(4.0f, 0.4f, 12.0f), 0.4f, cocoMat.get()));
     
     // Se quiser dar um charme, coloque um "canudo" (cilindro bem fininho) saindo dele:
-    scene.add(std::make_unique<Cylinder>(glm::vec3(4.0f, 0.7f, 12.0f), 0.05f, 0.5f, red.get()));
+    scene.add(std::make_unique<Cylinder>(Vec3(4.0f, 0.7f, 12.0f), 0.05f, 0.5f, red.get()));
 
     // // Sol (Esfera amarela brilhante no céu)
     auto sunMat = mk({1.0f, 0.8f, 0.2f}, {1.0f, 1.0f, 1.0f}, 1.0f, 10);
 
     // // Colocando em x=15, y=10, z=5 (Visível para a câmera)
-    // scene.add(std::make_unique<DemoSphere>(glm::vec3(5.0f, 10.0f, 5.0f), 2.0f, sunMat.get()));
+    // scene.add(std::make_unique<DemoSphere>(Vec3(5.0f, 10.0f, 5.0f), 2.0f, sunMat.get()));
 
     // Sol mais distante dos objetos
-    glm::vec3 sunPosition(2.0f, 18.0f, 2.0f);
+    Vec3 sunPosition(2.0f, 18.0f, 2.0f);
 
     scene.add(std::make_unique<DemoSphere>(
         sunPosition,
@@ -211,18 +232,20 @@ int main(int argc, char** argv) {
 
     // Controla a repetição da textura
     // waterMat->scale = 0.2f;
-    waterMat->scale = 0.05f;
+    waterMat->scale = 0.5f;
 
-    // Cria o plano infinito
+    
+    //Cria o plano infinito
     scene.add(std::make_unique<InfinitePlane>(
-        glm::vec3(0, 1, 0),
-        -0.05f,
-        waterMat.get()
+       Vec3(0, 1, 0),
+       -2.00f,
+       waterMat.get()
     ));
 
 
     // Normal apontando para cima (0,1,0), distância y = -0.05 (um pouquinho abaixo da areia)
-    scene.add(std::make_unique<InfinitePlane>(glm::vec3(0, 1, 0), -0.05f, waterMat.get()));
+    scene.add(std::make_unique<InfinitePlane>(Vec3(0, 1, 0), -0.05f, waterMat.get()));
+    
     
     // ceu com textura 
     auto skyMat = std::make_unique<ImageTextureMaterial>("texturas/ceu.ppm");
@@ -261,8 +284,8 @@ int main(int argc, char** argv) {
     scene.lights.push_back(
         Light::Spot(
             {9.0f, 7.0f, 9.0f},
-            glm::vec3(5.5f, 0.5f, 4.5f) -
-            glm::vec3(9.0f, 7.0f, 9.0f),
+            Vec3(5.5f, 0.5f, 4.5f) -
+            Vec3(9.0f, 7.0f, 9.0f),
             10.0f,
             22.0f,
             {1.0f, 0.9f, 0.7f},
@@ -272,7 +295,7 @@ int main(int argc, char** argv) {
 
     // // ---- Camera ----
     Camera cam;
-    cam.eye = {8.0f, 3.0f, 20.0f};
+    cam.eye = {8.0f, 4.0f, 20.0f};
     cam.at  = {8.0f, 2.0f, 8.0f};
     cam.up  = {0, 1, 0};
     cam.d   = 2.0f;

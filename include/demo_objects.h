@@ -10,43 +10,44 @@
 #include <fstream>
 #include <iostream>
 #include <string>
+#include "my_math.h"
 
 
 struct CheckerMaterial : Material {
-    glm::vec3 c1{0.9f, 0.9f, 0.9f}, c2{0.15f, 0.15f, 0.2f};
+    Vec3 c1{0.9f, 0.9f, 0.9f}, c2{0.15f, 0.15f, 0.2f};
     float size = 1.0f;
-    glm::vec3 diffuseAt(float u, float v) const override {
+    Vec3 diffuseAt(float u, float v) const override {
         int s = int(std::floor(u / size)) + int(std::floor(v / size));
         return (s & 1) ? c1 : c2;
     }
 };
 
 struct SandMaterial : Material {
-    glm::vec3 diffuseAt(float u, float v) const override {
+    Vec3 diffuseAt(float u, float v) const override {
         // Cria uma textura granulosa simples com senos e cossenos
         float noise = std::sin(u * 50.0f) * std::cos(v * 50.0f) * 0.1f;
         noise += std::sin(u * 150.0f) * std::cos(v * 150.0f) * 0.05f;
         
         // Cor base da areia (bege/dourado claro)
-        glm::vec3 sandColor{0.85f, 0.75f, 0.55f}; 
-        return sandColor + glm::vec3(noise);
+        Vec3 sandColor{0.85f, 0.75f, 0.55f}; 
+        return sandColor + Vec3(noise);
     }
 };
 
 struct DemoSphere : Hittable {
-    glm::vec3 c; float r; const Material* mat;
-    DemoSphere(glm::vec3 c, float r, const Material* m) : c(c), r(r), mat(m) {}
+    Vec3 c; float r; const Material* mat;
+    DemoSphere(Vec3 c, float r, const Material* m) : c(c), r(r), mat(m) {}
     bool intersect(const Ray& ray, float tmin, float tmax, HitRecord& rec) const override {
-        glm::vec3 oc = ray.origin - c;
-        float b = glm::dot(oc, ray.dir), cc = glm::dot(oc, oc) - r * r;
+        Vec3 oc = ray.origin - c;
+        float b = dot(oc, ray.dir), cc = dot(oc, oc) - r * r;
         float disc = b * b - cc;
         if (disc < 0) return false;
         float sq = std::sqrt(disc);
         float t = -b - sq;
         if (t < tmin || t > tmax) { t = -b + sq; if (t < tmin || t > tmax) return false; }
         rec.t = t; rec.point = ray.at(t);
-        glm::vec3 n = (rec.point - c) / r;
-        rec.normal = glm::dot(n, ray.dir) < 0 ? n : -n;
+        Vec3 n = (rec.point - c) / r;
+        rec.normal = dot(n, ray.dir) < 0 ? n : -n;
         rec.u = 0.5f + std::atan2(n.z, n.x) / (2 * 3.14159265f);
         rec.v = 0.5f - std::asin(n.y) / 3.14159265f;
         rec.material = mat; rec.object = this;
@@ -62,9 +63,9 @@ struct DemoFloor : Hittable {
         if (std::fabs(ray.dir.y) < 1e-8f) return false;
         float t = (h - ray.origin.y) / ray.dir.y;
         if (t < tmin || t > tmax) return false;
-        glm::vec3 p = ray.at(t);
+        Vec3 p = ray.at(t);
         if (p.x < 0 || p.x > size || p.z < 0 || p.z > size) return false;
-        rec.t = t; rec.point = p; rec.normal = glm::vec3(0, 1, 0);
+        rec.t = t; rec.point = p; rec.normal = Vec3(0, 1, 0);
         rec.u = p.x; 
         rec.v = p.z; 
         rec.material = mat; rec.object = this;
@@ -74,11 +75,11 @@ struct DemoFloor : Hittable {
 
 // --- CILINDRO ---
 struct Cylinder : Hittable {
-    glm::vec3 center; 
+    Vec3 center; 
     float radius, height; 
     const Material* mat;
 
-    Cylinder(glm::vec3 c, float r, float h, const Material* m) 
+    Cylinder(Vec3 c, float r, float h, const Material* m) 
         : center(c), radius(r), height(h), mat(m) {}
 
     bool intersect(const Ray& ray, float tmin, float tmax, HitRecord& rec) const override {
@@ -101,8 +102,8 @@ struct Cylinder : Hittable {
                 if (y >= center.y && y <= center.y + height) {
                     closestT = t; hitAnything = true;
                     rec.t = t; rec.point = ray.at(t);
-                    glm::vec3 n((rec.point.x - center.x) / radius, 0, (rec.point.z - center.z) / radius);
-                    rec.normal = glm::dot(n, ray.dir) < 0 ? n : -n;
+                    Vec3 n((rec.point.x - center.x) / radius, 0, (rec.point.z - center.z) / radius);
+                    rec.normal = dot(n, ray.dir) < 0 ? n : -n;
                     rec.u = std::atan2(n.z, n.x) / (2 * 3.14159f);
                     rec.v = (y - center.y) / height;
                     rec.material = mat; rec.object = this;
@@ -116,12 +117,12 @@ struct Cylinder : Hittable {
                 float yPlane = center.y + i * height;
                 float t = (yPlane - ray.origin.y) / ray.dir.y;
                 if (t > tmin && t < closestT) {
-                    glm::vec3 p = ray.at(t);
+                    Vec3 p = ray.at(t);
                     float dx = p.x - center.x, dz = p.z - center.z;
                     if (dx * dx + dz * dz <= radius * radius) {
                         closestT = t; hitAnything = true;
                         rec.t = t; rec.point = p;
-                        rec.normal = glm::vec3(0, i == 0 ? -1.0f : 1.0f, 0);
+                        rec.normal = Vec3(0, i == 0 ? -1.0f : 1.0f, 0);
                         rec.u = dx / (2 * radius); rec.v = dz / (2 * radius);
                         rec.material = mat; rec.object = this;
                     }
@@ -135,11 +136,11 @@ struct Cylinder : Hittable {
 // --- CONE ---
 // Base em (cx, cy, cz), apontando para BAIXO no eixo Y.
 struct Cone : Hittable {
-    glm::vec3 baseCenter; 
+    Vec3 baseCenter; 
     float radius, height; 
     const Material* mat;
 
-    Cone(glm::vec3 base, float r, float h, const Material* m) 
+    Cone(Vec3 base, float r, float h, const Material* m) 
         : baseCenter(base), radius(r), height(h), mat(m) {}
 
     bool intersect(const Ray& ray, float tmin, float tmax, HitRecord& rec) const override {
@@ -147,7 +148,7 @@ struct Cone : Hittable {
         float closestT = tmax;
 
         // 1. Corpo do cone (agora apontando para baixo: y diminui)
-        glm::vec3 co = ray.origin - baseCenter;
+        Vec3 co = ray.origin - baseCenter;
         float k = radius / height;
         // O sinal de k*k*dir.y*dir.y muda para positivo para inverter
         float a = ray.dir.x * ray.dir.x + ray.dir.z * ray.dir.z - k * k * ray.dir.y * ray.dir.y;
@@ -165,10 +166,10 @@ struct Cone : Hittable {
                 if (y <= 0 && y >= -height) {
                     closestT = t; hitAnything = true;
                     rec.t = t; rec.point = ray.at(t);
-                    glm::vec3 p = rec.point - baseCenter;
+                    Vec3 p = rec.point - baseCenter;
                     // A normal muda de sinal no y para apontar para fora
-                    glm::vec3 n = glm::normalize(glm::vec3(p.x, -radius, p.z));
-                    rec.normal = glm::dot(n, ray.dir) < 0 ? n : -n;
+                    Vec3 n = normalize(Vec3(p.x, -radius, p.z));
+                    rec.normal = dot(n, ray.dir) < 0 ? n : -n;
                     rec.u = std::atan2(n.z, n.x) / (2 * 3.14159f);
                     rec.v = -y / height;
                     rec.material = mat; rec.object = this;
@@ -180,13 +181,13 @@ struct Cone : Hittable {
         if (std::fabs(ray.dir.y) > 1e-8f) {
             float t = (baseCenter.y - ray.origin.y) / ray.dir.y;
             if (t > tmin && t < closestT) {
-                glm::vec3 p = ray.at(t);
+                Vec3 p = ray.at(t);
                 float dx = p.x - baseCenter.x, dz = p.z - baseCenter.z;
                 if (dx * dx + dz * dz <= radius * radius) {
                     closestT = t; hitAnything = true;
                     rec.t = t; rec.point = p; 
                     // A tampa agora aponta para cima (normal positiva no y)
-                    rec.normal = glm::vec3(0, 1, 0);
+                    rec.normal = Vec3(0, 1, 0);
                     rec.u = dx / (2 * radius); rec.v = dz / (2 * radius);
                     rec.material = mat; rec.object = this;
                 }
@@ -198,39 +199,39 @@ struct Cone : Hittable {
 
 // --- MALHA (TRIÂNGULOS) ---
 struct Triangle : Hittable {
-    glm::vec3 v0, v1, v2;
+    Vec3 v0, v1, v2;
     const Material* mat;
 
-    Triangle(glm::vec3 a, glm::vec3 b, glm::vec3 c, const Material* m) 
+    Triangle(Vec3 a, Vec3 b, Vec3 c, const Material* m) 
         : v0(a), v1(b), v2(c), mat(m) {}
 
     bool intersect(const Ray& ray, float tmin, float tmax, HitRecord& rec) const override {
         // Algoritmo de Möller–Trumbore para intersecção raio-triângulo
-        glm::vec3 edge1 = v1 - v0;
-        glm::vec3 edge2 = v2 - v0;
-        glm::vec3 h = glm::cross(ray.dir, edge2);
-        float a = glm::dot(edge1, h);
+        Vec3 edge1 = v1 - v0;
+        Vec3 edge2 = v2 - v0;
+        Vec3 h = cross(ray.dir, edge2);
+        float a = dot(edge1, h);
         
         if (a > -1e-8f && a < 1e-8f) return false; // Raio paralelo ao triângulo
         
         float f = 1.0f / a;
-        glm::vec3 s = ray.origin - v0;
-        float u = f * glm::dot(s, h);
+        Vec3 s = ray.origin - v0;
+        float u = f * dot(s, h);
         
         if (u < 0.0f || u > 1.0f) return false;
         
-        glm::vec3 q = glm::cross(s, edge1);
-        float v = f * glm::dot(ray.dir, q);
+        Vec3 q = cross(s, edge1);
+        float v = f * dot(ray.dir, q);
         
         if (v < 0.0f || u + v > 1.0f) return false;
         
-        float t = f * glm::dot(edge2, q);
+        float t = f * dot(edge2, q);
         if (t > tmin && t < tmax) {
             rec.t = t;
             rec.point = ray.at(t);
-            rec.normal = glm::normalize(glm::cross(edge1, edge2));
+            rec.normal = normalize(cross(edge1, edge2));
             // Garante que a normal aponte contra o raio
-            if (glm::dot(rec.normal, ray.dir) > 0) rec.normal = -rec.normal;
+            if (dot(rec.normal, ray.dir) > 0) rec.normal = -rec.normal;
             
             // Coordenadas de textura simples baseadas na posição
             rec.u = u; rec.v = v;
@@ -249,17 +250,17 @@ struct Mesh : Hittable {
     Mesh(const Material* m) : mat(m) {}
 
     // Método auxiliar para adicionar faces
-    void addTriangle(glm::vec3 a, glm::vec3 b, glm::vec3 c) {
+    void addTriangle(Vec3 a, Vec3 b, Vec3 c) {
         triangles.emplace_back(a, b, c, mat);
     }
 
     // Método para criar uma pirâmide (útil para o castelo!)
-    void makePyramid(glm::vec3 baseCenter, float size, float height) {
-        glm::vec3 v0 = baseCenter + glm::vec3(-size, 0, -size);
-        glm::vec3 v1 = baseCenter + glm::vec3( size, 0, -size);
-        glm::vec3 v2 = baseCenter + glm::vec3( size, 0,  size);
-        glm::vec3 v3 = baseCenter + glm::vec3(-size, 0,  size);
-        glm::vec3 top = baseCenter + glm::vec3(0, height, 0);
+    void makePyramid(Vec3 baseCenter, float size, float height) {
+        Vec3 v0 = baseCenter + Vec3(-size, 0, -size);
+        Vec3 v1 = baseCenter + Vec3( size, 0, -size);
+        Vec3 v2 = baseCenter + Vec3( size, 0,  size);
+        Vec3 v3 = baseCenter + Vec3(-size, 0,  size);
+        Vec3 top = baseCenter + Vec3(0, height, 0);
 
         // Base
         addTriangle(v0, v2, v1);
@@ -272,14 +273,14 @@ struct Mesh : Hittable {
     }
     
     // Cria um cone perfeito feito de triângulos (sem tampas bugadas)
-    void makeCone(glm::vec3 baseCenter, float radius, float height, int segments = 20) {
-        glm::vec3 top = baseCenter + glm::vec3(0, height, 0);
+    void makeCone(Vec3 baseCenter, float radius, float height, int segments = 20) {
+        Vec3 top = baseCenter + Vec3(0, height, 0);
         for (int i = 0; i < segments; ++i) {
             float theta1 = (float)i / segments * 2.0f * 3.14159265f;
             float theta2 = (float)(i + 1) / segments * 2.0f * 3.14159265f;
             
-            glm::vec3 p1 = baseCenter + glm::vec3(radius * std::cos(theta1), 0, radius * std::sin(theta1));
-            glm::vec3 p2 = baseCenter + glm::vec3(radius * std::cos(theta2), 0, radius * std::sin(theta2));
+            Vec3 p1 = baseCenter + Vec3(radius * std::cos(theta1), 0, radius * std::sin(theta1));
+            Vec3 p2 = baseCenter + Vec3(radius * std::cos(theta2), 0, radius * std::sin(theta2));
             
             // Adiciona o triângulo lateral (p1, p2, top)
             // A ordem dos vértices define a normal
@@ -309,35 +310,56 @@ struct Mesh : Hittable {
 // --- OBJETO TRANSFORMADO ---
 struct TransformedObject : Hittable {
     std::unique_ptr<Hittable> object;
-    glm::mat4 transform;
-    glm::mat4 inverseTransform;
-    glm::mat3 normalMatrix;
+    Mat4 transform;
+    Mat4 inverseTransform;
+    Mat4 normalMatrix;
 
-    TransformedObject(std::unique_ptr<Hittable> obj, const glm::mat4& t) 
+    TransformedObject(std::unique_ptr<Hittable> obj, const Mat4& t) 
         : object(std::move(obj)), transform(t) {
-        inverseTransform = glm::inverse(transform);
-        // A matriz de normais é a transposta da inversa da matriz 3x3
-        normalMatrix = glm::transpose(glm::inverse(glm::mat3(transform)));
+        // Usa a nossa função de inversa
+        inverseTransform = my_inverse(transform);
+        
+        // A matriz de normais é a transposta da inversa
+        // Como a nossa Mat4 já serve para as normais, não precisamos converter para mat3
+        normalMatrix = my_transpose(inverseTransform);
     }
 
     bool intersect(const Ray& ray, float tmin, float tmax, HitRecord& rec) const override {
         // Transforma o raio para o espaço local do objeto
-        glm::vec3 localOrigin = glm::vec3(inverseTransform * glm::vec4(ray.origin, 1.0f));
-        glm::vec3 localDir = glm::vec3(inverseTransform * glm::vec4(ray.dir, 0.0f));
-        Ray localRay{localOrigin, localDir}; // Não normalizamos para manter o 't' correto
+        // Usamos a nossa matriz Mat4 multiplicada pelo Vec3 (que já assume w=1.0 internamente)
+        /*
+        Vec3 localOrigin = inverseTransform * ray.origin;
+        Vec3 localDir = inverseTransform * ray.dir; // Para direções, o w é 0, mas a nossa Mat4 já lida com isso na multiplicação padrão (ou podemos normalizar depois)
+        */
+        Vec3 localOrigin = transformPoint(inverseTransform, ray.origin);
+        Vec3 localDir = transformDirection(inverseTransform, ray.dir);
+        // Normaliza o raio local (necessário para a distância 't' ficar certa)
+        float len = length(localDir);
+        localDir = localDir / len;
 
+        Ray localRay{localOrigin, localDir};
         HitRecord localRec;
-        if (object->intersect(localRay, tmin, tmax, localRec)) {
+
+        if (object->intersect(localRay, tmin * len, tmax * len, localRec)) {
             // Transforma o ponto de volta para o espaço do mundo
-            rec.point = glm::vec3(transform * glm::vec4(localRec.point, 1.0f));
+
+            //rec.point = transform * localRec.point;
+            rec.point = transformPoint(transform, localRec.point);
             
             // Transforma a normal e normaliza
-            rec.normal = glm::normalize(normalMatrix * localRec.normal);
+            //Vec3 n = normalMatrix * localRec.normal;
+            Vec3 n = transformDirection(normalMatrix, localRec.normal);
+            if (length(n) > 1e-6f) {
+                rec.normal = normalize(n);
+            } else {
+                rec.normal = Vec3(0, 1, 0);
+            }
             
-            rec.t = localRec.t; // O t é o mesmo no espaço local e global (se não normalizarmos o raio)
+            rec.t = localRec.t / len; 
+            
             rec.u = localRec.u; rec.v = localRec.v;
             rec.material = localRec.material;
-            rec.object = object.get(); // Retorna o objeto interno
+            rec.object = object.get();
             return true;
         }
         return false;
@@ -346,17 +368,17 @@ struct TransformedObject : Hittable {
 
 // --- PLANO INFINITO (Perfeito para o mar) ---
 struct InfinitePlane : Hittable {
-    glm::vec3 normal;
+    Vec3 normal;
     float d; // distância da origem
     const Material* mat;
 
-    InfinitePlane(glm::vec3 n, float d, const Material* m) : normal(n), d(d), mat(m) {}
+    InfinitePlane(Vec3 n, float d, const Material* m) : normal(n), d(d), mat(m) {}
 
     bool intersect(const Ray& ray, float tmin, float tmax, HitRecord& rec) const override {
-        float denom = glm::dot(normal, ray.dir);
+        float denom = dot(normal, ray.dir);
         if (std::fabs(denom) < 1e-8f) return false; // Raio paralelo ao plano
         
-        float t = (d - glm::dot(normal, ray.origin)) / denom;
+        float t = (d - dot(normal, ray.origin)) / denom;
         if (t < tmin || t > tmax) return false;
         
         rec.t = t;
@@ -372,7 +394,7 @@ struct InfinitePlane : Hittable {
 };
 
 struct ImageTextureMaterial : Material {
-    std::vector<glm::vec3> pixels;
+    std::vector<Vec3> pixels;
     int width = 0, height = 0;
     float scale = 1.0f; 
 
@@ -394,21 +416,21 @@ struct ImageTextureMaterial : Material {
         for (int i = 0; i < width * height; ++i) {
             float r, g, b;
             file >> r >> g >> b;
-            pixels[i] = glm::vec3(r / maxVal, g / maxVal, b / maxVal);
+            pixels[i] = Vec3(r / maxVal, g / maxVal, b / maxVal);
         }
         file.close();
         std::cout << "Textura carregada: " << filename << " (" << width << "x" << height << ")" << std::endl;
     }
     /*
-    glm::vec3 diffuseAt(float u, float v) const override {
-        if (pixels.empty()) return glm::vec3(0.5f);
+    Vec3 diffuseAt(float u, float v) const override {
+        if (pixels.empty()) return Vec3(0.5f);
         int x = std::max(0, std::min(width - 1, int(u * width)));
         int y = std::max(0, std::min(height - 1, int(v * height)));
         return pixels[y * width + x];
     }
     */
-    glm::vec3 diffuseAt(float u, float v) const override {
-        if (pixels.empty()) return glm::vec3(0.5f);
+    Vec3 diffuseAt(float u, float v) const override {
+        if (pixels.empty()) return Vec3(0.5f);
         
         // Escala a textura: 0.1 significa que 10 unidades do mundo = 1 imagem inteira
         

@@ -1,18 +1,18 @@
 #include "renderer.h"
 #include <cmath>
 
-bool Renderer::inShadow(const glm::vec3& P, const glm::vec3& N, const glm::vec3& L, float dist) const {
+bool Renderer::inShadow(const Vec3& P, const Vec3& N, const Vec3& L, float dist) const {
     // Shadow ray: sai do ponto (deslocado pela normal para evitar "shadow acne") em direcao a luz; qualquer objeto antes da luz => ponto na sombra.
     Ray s{P + N * cfg.shadowBias, L};
     return scene.anyHit(s, 1e-4f, dist - cfg.shadowBias);
 }
 
-glm::vec3 Renderer::shade(const HitRecord& h, const Ray& ray) const {
+Vec3 Renderer::shade(const HitRecord& h, const Ray& ray) const {
     const Material& m = *h.material;
-    const glm::vec3 kd = m.diffuseAt(h.u, h.v);
-    const glm::vec3 V = -ray.dir;
-    const glm::vec3 N = h.normal;
-    glm::vec3 color{0, 0, 0};
+    const Vec3 kd = m.diffuseAt(h.u, h.v);
+    const Vec3 V = -ray.dir;
+    const Vec3 N = h.normal;
+    Vec3 color{0, 0, 0};
 
     for (const Light& l : scene.lights) {
         if (!l.enabled) continue;
@@ -23,7 +23,7 @@ glm::vec3 Renderer::shade(const HitRecord& h, const Ray& ray) const {
             continue;
         }
 
-        glm::vec3 L, radiance; float dist;
+        Vec3 L, radiance; float dist;
         if (!l.sample(h.point, L, dist, radiance)) continue;
 
         float ndl = glm::dot(N, L);
@@ -31,28 +31,28 @@ glm::vec3 Renderer::shade(const HitRecord& h, const Ray& ray) const {
         if (cfg.shadows && inShadow(h.point, N, L, dist)) continue;
 
         // Phong: difusa (Lambert) + especular
-        glm::vec3 diffuse = kd * ndl;
-        glm::vec3 R = glm::reflect(-L, N);
+        Vec3 diffuse = kd * ndl;
+        Vec3 R = reflect(-L, N);
         float rv = std::max(glm::dot(R, V), 0.0f);
-        glm::vec3 specular = m.ks * std::pow(rv, m.shininess);
+        Vec3 specular = m.ks * std::pow(rv, m.shininess);
 
         color += (diffuse + specular) * radiance;
     }
     return color;
 }
 
-// glm::vec3 Renderer::trace(const Ray& ray) const {
+// Vec3 Renderer::trace(const Ray& ray) const {
 //     HitRecord hit;
 //     if (!scene.closestHit(ray, 1e-4f, std::numeric_limits<float>::infinity(), hit))
 //         return cfg.background;
 //     return shade(hit, ray);
 // }
 
-glm::vec3 Renderer::trace(const Ray& ray) const {
+Vec3 Renderer::trace(const Ray& ray) const {
     HitRecord hit;
     if (!scene.closestHit(ray, 1e-4f, std::numeric_limits<float>::infinity(), hit)) {
         if (cfg.backgroundTexture) {
-            glm::vec3 d = glm::normalize(ray.dir);
+            Vec3 d = glm::normalize(ray.dir);
             // Mapeia a direção do raio (hemisfério superior) para coordenadas (u, v) de 0 a 1
             float u = 0.5f + std::atan2(d.z, d.x) / (2.0f * 3.14159265f);
             float dy = std::max(0.0f, std::min(1.0f, d.y));
@@ -78,14 +78,14 @@ std::vector<uint8_t> Renderer::render(const Camera& cam) const {
     #pragma omp parallel for schedule(dynamic, 4)
     for (int j = 0; j < H; ++j) {
         for (int i = 0; i < W; ++i) {
-            glm::vec3 acc{0, 0, 0};
+            Vec3 acc{0, 0, 0};
             for (int sy = 0; sy < n; ++sy)
                 for (int sx = 0; sx < n; ++sx) {
                     float px = i + (sx + 0.5f) / n;   // supersampling em grade regular
                     float py = j + (sy + 0.5f) / n;
                     acc += trace(cam.generateRay(px, py, W, H));
                 }
-            glm::vec3 c = acc / float(n * n);
+            Vec3 c = acc / float(n * n);
             float r = clamp01(c.x), g = clamp01(c.y), b = clamp01(c.z);
             if (cfg.gamma) { r = std::pow(r, 1 / 2.2f); g = std::pow(g, 1 / 2.2f); b = std::pow(b, 1 / 2.2f); }
             size_t k = (size_t(j) * W + i) * 3;
