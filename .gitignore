@@ -25,3 +25,5 @@ texturas/*.ppm
 # Sistema
 .DS_Store
 Thumbs.db
+
+*.ini

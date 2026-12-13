@@ -300,12 +300,14 @@ int main(int argc, char** argv) {
         )
     );
 
-    // 4. Luz spot: iluminação direcionada para uma região
+    // 4. Luz spot: direcionada para o boneco
+    Vec3 spotPosition(10.0f, 8.0f, 5.0f);
+    Vec3 bonecoPosition(10.0f, 2.0f, 10.0f);
+
     scene.lights.push_back(
         Light::Spot(
-            {9.0f, 7.0f, 9.0f},
-            Vec3(5.5f, 0.5f, 4.5f) -
-            Vec3(9.0f, 7.0f, 9.0f),
+            spotPosition,
+            normalize(bonecoPosition - spotPosition),
             10.0f,
             22.0f,
             {1.0f, 0.9f, 0.7f},
