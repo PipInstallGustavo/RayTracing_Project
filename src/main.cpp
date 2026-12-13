@@ -8,6 +8,9 @@
 //#include <glm/gtc/matrix_transform.hpp>
 //#include <glm/gtc/quaternion.hpp>
 #include "my_math.h"
+#ifdef USE_GUI
+#include "gui.h"
+#endif
 #ifdef USE_SDL
 #include <SDL2/SDL.h>
 #endif
@@ -38,6 +41,7 @@ int main(int argc, char** argv) {
     RenderSettings cfg;
     std::string out = "saida.ppm";
     bool useSDL = false;
+    bool useGUI = true;
     cfg.background = Vec3(0.4f, 0.7f, 1.0f);
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "-w") && i + 1 < argc) cfg.width = std::atoi(argv[++i]);
@@ -45,6 +49,7 @@ int main(int argc, char** argv) {
         else if (!std::strcmp(argv[i], "-aa") && i + 1 < argc) cfg.aa = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "-o") && i + 1 < argc) out = argv[++i];
         else if (!std::strcmp(argv[i], "--no-shadows")) cfg.shadows = false;
+        else if (!std::strcmp(argv[i], "--no-gui")) useGUI = false;
         else if (!std::strcmp(argv[i], "--sdl")) useSDL = true;
     }
 
@@ -99,19 +104,19 @@ int main(int argc, char** argv) {
 
     transformAreia(3, 0) = -30.0f;
     transformAreia(3, 2) = -30.0f;
-    scene.add(std::make_unique<TransformedObject>(std::move(sandFloor), transformAreia));
+    scene.add(std::make_unique<TransformedObject>(std::move(sandFloor), transformAreia), "Areia da Praia");
 
 
     //2. Cabeça do boneco
     //scene.add(std::make_unique<DemoSphere>(Vec3(10.0f, 4.0f, 10.0f), 1.0f, red.get()));
     // 3. Cabeça do Boneco (Esfera normal, só transladada)
-    scene.add(std::make_unique<DemoSphere>(Vec3(10.0f, 3.5f, 10.0f), 1.0f, sandBodyMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(10.0f, 3.5f, 10.0f), 1.0f, sandBodyMat.get()), "Cabeca do Boneco");
     
 
     // 3. Tronco do boneco (Cilindro)
     // Center em (10, 1, 10), raio 1.0, altura 2.0
     //scene.add(std::make_unique<Cylinder>(Vec3(10.0f, 1.0f, 10.0f), 1.0f, 2.0f, sandMat.get()));
-    scene.add(std::make_unique<Cylinder>(Vec3(10.0f, 0.0f, 10.0f), 1.2f, 2.5f, sandBodyMat.get()));
+    scene.add(std::make_unique<Cylinder>(Vec3(10.0f, 0.0f, 10.0f), 1.2f, 2.5f, sandBodyMat.get()), "Tronco do Boneco");
 
     auto chapeuMalha = std::make_unique<Mesh>(red.get());
     // Cria o cone na origem local (0,0,0) com altura 1.5
@@ -125,14 +130,14 @@ int main(int argc, char** argv) {
     float anguloRad = 25.0f * 3.14159265f / 180.0f; // 
     transformHat = transformHat * my_rotate(anguloRad, eixoArbitrario.x, eixoArbitrario.y, eixoArbitrario.z);
 
-    scene.add(std::make_unique<TransformedObject>(std::move(chapeuMalha), transformHat));
+    scene.add(std::make_unique<TransformedObject>(std::move(chapeuMalha), transformHat), "Chapeu do Boneco");
 
     // ---- Olhos do Boneco (duas pedrinhas pretas na frente da cabeça) ----
     auto eyeMat = mk({0.05f, 0.05f, 0.05f}, {0.8f, 0.8f, 0.8f}, 0.2f, 80);
 
     // Olho esquerdo e olho direito (em Z = 10.92 para ficar encaixado na superfície da esfera)
-    scene.add(std::make_unique<DemoSphere>(Vec3(9.65f, 3.75f, 10.92f), 0.12f, eyeMat.get()));
-    scene.add(std::make_unique<DemoSphere>(Vec3(10.35f, 3.75f, 10.92f), 0.12f, eyeMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(9.65f, 3.75f, 10.92f), 0.12f, eyeMat.get()), "Olho Esquerdo");
+    scene.add(std::make_unique<DemoSphere>(Vec3(10.35f, 3.75f, 10.92f), 0.12f, eyeMat.get()), "Olho Direito");
 
     // ---- Bracinhos do Boneco (dois gravetos saindo do tronco) ----
     auto woodMat = mk({0.35f, 0.20f, 0.10f}, {0.1f, 0.1f, 0.1f}, 0.25f, 10);
@@ -141,13 +146,13 @@ int main(int argc, char** argv) {
     auto bracoEsq = std::make_unique<Cylinder>(Vec3(0.0f, 0.0f, 0.0f), 0.10f, 1.8f, woodMat.get());
     Mat4 tBracoEsq = translate(Mat4(), Vec3(9.0f, 1.9f, 10.0f));
     tBracoEsq = rotate(tBracoEsq, 65.0f * 3.14159265f / 180.0f, Vec3(0, 0, 1));   
-    scene.add(std::make_unique<TransformedObject>(std::move(bracoEsq), tBracoEsq));
+    scene.add(std::make_unique<TransformedObject>(std::move(bracoEsq), tBracoEsq), "Braco Esquerdo");
 
     // Braço direito (sai de X = 11.0, Y = 1.9 e aponta para fora)
     auto bracoDir = std::make_unique<Cylinder>(Vec3(0.0f, 0.0f, 0.0f), 0.10f, 1.8f, woodMat.get());
     Mat4 tBracoDir = translate(Mat4(), Vec3(11.0f, 1.9f, 10.0f));
     tBracoDir = rotate(tBracoDir, radians(-65.0f), Vec3(0, 0, 1));
-    scene.add(std::make_unique<TransformedObject>(std::move(bracoDir), tBracoDir));
+    scene.add(std::make_unique<TransformedObject>(std::move(bracoDir), tBracoDir), "Braco Direito");
 
 
     // 5. Piramide (Malha com textura)
@@ -159,7 +164,7 @@ int main(int argc, char** argv) {
     auto PiramideBase = std::make_unique<Mesh>(pedraMat.get());
     PiramideBase->makePyramid(Vec3(0,0,0), 1.5f, 2.5f); // Base na origem
     Mat4 transformCastle = translate(Mat4(), Vec3(4.5f, 0.0f, 9.0f));
-    scene.add(std::make_unique<TransformedObject>(std::move(PiramideBase), transformCastle));
+    scene.add(std::make_unique<TransformedObject>(std::move(PiramideBase), transformCastle), "Piramide de Pedra");
 
 
     // Material da Bola de Praia com textura de imagem
@@ -170,7 +175,7 @@ int main(int argc, char** argv) {
     bolaMat->shininess = 150.0f;
 
     // Bola de Praia (na frente e à direita do boneco)
-    scene.add(std::make_unique<DemoSphere>(Vec3(11.5f, 0.8f, 13.0f), 0.8f, bolaMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(11.5f, 0.8f, 13.0f), 0.8f, bolaMat.get()), "Bola de Praia");
 
 
 
@@ -180,32 +185,47 @@ int main(int argc, char** argv) {
     scene.add(std::make_unique<Cylinder>(
         Vec3(8.0f, 0.0f, 14.0f),
         0.48f, 0.68f, green.get()
-    ));
+    ), "Balde Verde");
 
     // Borda superior
     scene.add(std::make_unique<Cylinder>(
         Vec3(8.0f, 0.62f, 14.0f),
         0.54f, 0.09f, green.get()
-    ));
+    ), "Borda do Balde");
 
     // Alça do balde
     scene.add(std::make_unique<Cylinder>(
         Vec3(7.50f, 0.65f, 14.0f),
         0.032f, 0.35f, gold.get()
-    ));
+    ), "Alca do Balde Esq");
 
     scene.add(std::make_unique<Cylinder>(
         Vec3(8.50f, 0.65f, 14.0f),
         0.032f, 0.35f, gold.get()
-    ));
+    ), "Alca do Balde Dir");
 
 
     // Coco na Praia
+
+    // ---- Cooler / Caixa Termica de Praia (alinhado com X, Y, Z para Pontos de Fuga) ----
+    auto whiteMat = mk({0.92f, 0.92f, 0.95f}, {0.4f, 0.4f, 0.4f}, 0.3f, 32);
+    auto coolerBody = std::make_unique<Mesh>(blue.get());
+    coolerBody->makeBox(Vec3(5.3f, 0.0f, 12.2f), Vec3(6.9f, 1.0f, 13.3f));
+    scene.add(std::move(coolerBody), "Cooler Azul");
+    auto coolerLid = std::make_unique<Mesh>(whiteMat.get());
+    coolerLid->makeBox(Vec3(5.25f, 1.0f, 12.15f), Vec3(6.95f, 1.14f, 13.35f));
+    scene.add(std::move(coolerLid), "Tampa do Cooler");
+
+    auto bookMesh = std::make_unique<Mesh>(red.get());
+    bookMesh->makeBox(Vec3(-0.30f, 0.0f, -0.20f), Vec3(0.30f, 0.08f, 0.20f));
+    Mat4 tBook = translate(Mat4(), Vec3(6.1f, 1.14f, 12.75f));
+    tBook = rotate(tBook, radians(35.0f), Vec3(0, 1, 0));
+    scene.add(std::make_unique<TransformedObject>(std::move(bookMesh), tBook), "Livro Vermelho");
     // Uma esfera simples, deitada no chão (y = raio = 0.4)
-    scene.add(std::make_unique<DemoSphere>(Vec3(4.0f, 0.4f, 12.0f), 0.4f, cocoMat.get()));
+    scene.add(std::make_unique<DemoSphere>(Vec3(4.0f, 0.4f, 12.0f), 0.4f, cocoMat.get()), "Coco");
     
     // Se quiser dar um charme, coloque um "canudo" (cilindro bem fininho) saindo dele:
-    scene.add(std::make_unique<Cylinder>(Vec3(4.0f, 0.7f, 12.0f), 0.05f, 0.5f, red.get()));
+    scene.add(std::make_unique<Cylinder>(Vec3(4.0f, 0.7f, 12.0f), 0.05f, 0.5f, red.get()), "Canudo do Coco");
 
     // // Sol (Esfera amarela brilhante no céu)
     auto sunMat = mk({1.0f, 0.8f, 0.2f}, {1.0f, 1.0f, 1.0f}, 1.0f, 10);
@@ -220,7 +240,7 @@ int main(int argc, char** argv) {
         sunPosition,
         1.5f,
         sunMat.get()
-    ));
+    ), "Sol");
 
     // ---- MAR COM TEXTURA ----
 
@@ -240,11 +260,11 @@ int main(int argc, char** argv) {
        Vec3(0, 1, 0),
        -2.00f,
        waterMat.get()
-    ));
+    ), "Fundo do Mar");
 
 
     // Normal apontando para cima (0,1,0), distância y = -0.05 (um pouquinho abaixo da areia)
-    scene.add(std::make_unique<InfinitePlane>(Vec3(0, 1, 0), -0.05f, waterMat.get()));
+    scene.add(std::make_unique<InfinitePlane>(Vec3(0, 1, 0), -0.05f, waterMat.get()), "Mar");
     
     
     // ceu com textura 
@@ -295,45 +315,25 @@ int main(int argc, char** argv) {
 
     // // ---- Camera ----
     Camera cam;
-    cam.eye = {8.0f, 4.0f, 20.0f};
-    cam.at  = {8.0f, 2.0f, 8.0f};
-    cam.up  = {0, 1, 0};
-    cam.d   = 2.0f;
-    cam.xmin = -1.2f; cam.xmax = 1.3f; cam.ymin = -1.3f; cam.ymax = 1.3f;
-
-
-    // ---- Camera visão de cima 90 graus ----
-    // Camera cam;
-    // cam.eye = {8.0f, 14.0f, 8.0f};
-    // cam.at  = {8.0f, 2.0f, 8.0f};
-    // cam.up  = {0, 0, -1};
-    // cam.d   = 2.0f;
-    // cam.xmin = -1.2f; cam.xmax = 1.3f; cam.ymin = -1.3f; cam.ymax = 1.3f;
-
-
-    // ---- Camera no mar olhando pra cima (contra-plongée) ----
-    // Camera cam;
-    // cam.eye = {-45.0f, 2.0f, 10.0f};
-    // cam.at  = {10.0f, 12.0f, 10.0f};
-    // cam.up  = {0, 1, 0};
-    // cam.d   = 2.0f;
-    // cam.xmin = -1.2f; cam.xmax = 1.3f; cam.ymin = -1.3f; cam.ymax = 1.3f;
-
-
-
-// ---- Camera de cima (objetos + ilha + mar no fundo) ----
-    // Camera cam;
-    // cam.eye = {25.0f, 14.0f, 28.0f};
-    // cam.at  = {8.0f, 1.5f, 8.0f};
-    // cam.up  = {0, 1, 0};
-    // cam.d   = 2.0f;
-    // cam.xmin = -1.2f; cam.xmax = 1.3f; cam.ymin = -1.3f; cam.ymax = 1.3f;
+    cam.setBeachOverview();
 
     Renderer renderer(scene, cfg);
     auto img = renderer.render(cam);
     writePPM(out, img, cfg.width, cfg.height);
     std::printf("Imagem %dx%d (aa=%dx%d, sombras=%s) salva em %s\n", cfg.width, cfg.height,
                 cfg.aa, cfg.aa, cfg.shadows ? "on" : "off", out.c_str());
+    HitRecord pickHit;
+    if (renderer.pickInfo(cam, cfg.width / 2, cfg.height / 2, pickHit) && pickHit.pickedObject) {
+        std::printf("Teste PICK no centro (%d, %d) -> Objeto: '%s' | t=%.2f | Ponto=(%.2f, %.2f, %.2f)\n",
+                    cfg.width / 2, cfg.height / 2, pickHit.pickedObject->name.c_str(),
+                    pickHit.t, pickHit.point.x, pickHit.point.y, pickHit.point.z);
+    }
+
+#ifdef USE_GUI
+    if (useGUI && !useSDL) {
+        return runGUI(scene, cam, renderer, out);
+    }
+#endif
 
 #ifdef USE_SDL
     if (useSDL) {

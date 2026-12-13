@@ -71,6 +71,11 @@ const void* Renderer::pick(const Camera& cam, int px, int py) const {
     return nullptr;
 }
 
+bool Renderer::pickInfo(const Camera& cam, int px, int py, HitRecord& outHit) const {
+    Ray r = cam.generateRay(px + 0.5f, py + 0.5f, cfg.width, cfg.height);
+    return scene.closestHit(r, 1e-4f, std::numeric_limits<float>::infinity(), outHit);
+}
+
 std::vector<uint8_t> Renderer::render(const Camera& cam) const {
     const int W = cfg.width, H = cfg.height, n = std::max(1, cfg.aa);
     std::vector<uint8_t> img(size_t(W) * H * 3);
