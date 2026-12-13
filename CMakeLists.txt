@@ -25,7 +25,7 @@ if(NOT glm_FOUND)
   FetchContent_MakeAvailable(glm)
 endif()
 
-add_executable(raycaster src/main.cpp src/renderer.cpp)
+add_executable(raycaster src/main.cpp src/renderer.cpp src/beach_scene.cpp)
 target_include_directories(raycaster PRIVATE include)
 target_link_libraries(raycaster PRIVATE glm::glm)
 

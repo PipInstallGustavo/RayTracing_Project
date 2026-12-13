@@ -9,6 +9,14 @@
 struct Scene {
     std::vector<std::unique_ptr<Hittable>> objects;
     std::vector<Light> lights;
+    std::vector<std::unique_ptr<Material>> materials;
+
+    template <typename T>
+    T* keepMaterial(std::unique_ptr<T> m) {
+        T* ptr = m.get();
+        materials.push_back(std::move(m));
+        return ptr;
+    }
 
     void add(std::unique_ptr<Hittable> o, const std::string& name = "") {
         if (!name.empty()) o->name = name;
