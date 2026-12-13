@@ -291,6 +291,22 @@ struct Mesh : Hittable {
         }
     }
 
+    void makeBox(Vec3 pmin, Vec3 pmax) {
+        Vec3 v000(pmin.x, pmin.y, pmin.z), v100(pmax.x, pmin.y, pmin.z);
+        Vec3 v010(pmin.x, pmax.y, pmin.z), v110(pmax.x, pmax.y, pmin.z);
+        Vec3 v001(pmin.x, pmin.y, pmax.z), v101(pmax.x, pmin.y, pmax.z);
+        Vec3 v011(pmin.x, pmax.y, pmax.z), v111(pmax.x, pmax.y, pmax.z);
+        // Frente (+Z) e Tras (-Z)
+        addTriangle(v001, v101, v111); addTriangle(v001, v111, v011);
+        addTriangle(v100, v000, v010); addTriangle(v100, v010, v110);
+        // Direita (+X) e Esquerda (-X)
+        addTriangle(v101, v100, v110); addTriangle(v101, v110, v111);
+        addTriangle(v000, v001, v011); addTriangle(v000, v011, v010);
+        // Topo (+Y) e Base (-Y)
+        addTriangle(v011, v111, v110); addTriangle(v011, v110, v010);
+        addTriangle(v000, v100, v101); addTriangle(v000, v101, v001);
+    }
+
     bool intersect(const Ray& ray, float tmin, float tmax, HitRecord& rec) const override {
         bool hitAnything = false;
         float closestT = tmax;

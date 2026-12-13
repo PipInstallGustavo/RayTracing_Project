@@ -7,6 +7,12 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 option(USE_SDL "Exibir a imagem em uma janela SDL2" OFF)
+option(USE_GUI "Interface grafica interativa com GLFW + OpenGL + Dear ImGui" ON)
+
+if(MSVC)
+  add_compile_options(/utf-8)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+endif()
 
 # --- GLM: usa a instalada no sistema (libglm-dev); se nao houver, baixa do GitHub ---
 find_package(glm CONFIG QUIET)
@@ -22,6 +28,41 @@ endif()
 add_executable(raycaster src/main.cpp src/renderer.cpp)
 target_include_directories(raycaster PRIVATE include)
 target_link_libraries(raycaster PRIVATE glm::glm)
+
+if(USE_GUI)
+  find_package(OpenGL REQUIRED)
+  include(FetchContent)
+
+  set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+  set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+  set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+  set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(glfw
+    GIT_REPOSITORY https://github.com/glfw/glfw.git
+    GIT_TAG        3.4)
+  FetchContent_MakeAvailable(glfw)
+
+  FetchContent_Declare(imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG        v1.91.6)
+  FetchContent_MakeAvailable(imgui)
+
+  add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp
+    ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp
+    ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_glfw.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_opengl3.cpp)
+  target_include_directories(imgui PUBLIC
+    ${imgui_SOURCE_DIR}
+    ${imgui_SOURCE_DIR}/backends)
+  target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
+
+  target_sources(raycaster PRIVATE src/gui.cpp)
+  target_compile_definitions(raycaster PRIVATE USE_GUI)
+  target_link_libraries(raycaster PRIVATE imgui glfw OpenGL::GL)
+endif()
 
 find_package(OpenMP QUIET)
 if(OpenMP_CXX_FOUND)
