@@ -11,6 +11,7 @@ struct RenderSettings {
     bool  gamma = true;
     float shadowBias = 1e-3f;
     glm::vec3  background{0.05f, 0.06f, 0.10f};
+    const Material* backgroundTexture = nullptr;
 };
 
 class Renderer {
@@ -25,6 +26,7 @@ public:
 
     // Util para o PICK (Parte 3): objeto atingido pelo pixel (px,py), ou nullptr.
     const void* pick(const Camera& cam, int px, int py) const;
+    bool pickInfo(const Camera& cam, int px, int py, HitRecord& outHit) const;
 
     RenderSettings& settings() { return cfg; }
 

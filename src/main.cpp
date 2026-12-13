@@ -2,9 +2,14 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#include <memory>
+#include <vector>
+
 #include "renderer.h"
-#include "demo_objects.h"
+#include "beach_scene.h"
+
+#ifdef USE_GUI
+#include "gui.h"
+#endif
 #ifdef USE_SDL
 #include <SDL2/SDL.h>
 #endif
@@ -21,52 +26,43 @@ int main(int argc, char** argv) {
     RenderSettings cfg;
     std::string out = "saida.ppm";
     bool useSDL = false;
+    bool useGUI = true;
+
     for (int i = 1; i < argc; ++i) {
         if (!std::strcmp(argv[i], "-w") && i + 1 < argc) cfg.width = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "-h") && i + 1 < argc) cfg.height = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "-aa") && i + 1 < argc) cfg.aa = std::atoi(argv[++i]);
         else if (!std::strcmp(argv[i], "-o") && i + 1 < argc) out = argv[++i];
         else if (!std::strcmp(argv[i], "--no-shadows")) cfg.shadows = false;
+        else if (!std::strcmp(argv[i], "--no-gui")) useGUI = false;
         else if (!std::strcmp(argv[i], "--sdl")) useSDL = true;
     }
 
-    // ---- Materiais (>= 4 distintos) ----
-    auto mk = [](glm::vec3 kd, glm::vec3 ks, float ka, float sh) {
-        auto m = std::make_unique<Material>(); m->kd = kd; m->ks = ks; m->ka = ka; m->shininess = sh; return m; };
-    auto red   = mk({0.85f, 0.15f, 0.12f}, {0.8f, 0.8f, 0.8f}, 0.25f, 64);     // plastico brilhante
-    auto blue  = mk({0.15f, 0.30f, 0.85f}, {0.9f, 0.9f, 0.9f}, 0.20f, 200);    // muito polido
-    auto green = mk({0.20f, 0.65f, 0.25f}, {0.05f, 0.05f, 0.05f}, 0.25f, 4);   // fosco
-    auto gold  = mk({0.90f, 0.70f, 0.20f}, {1.0f, 0.9f, 0.5f}, 0.20f, 100);    // metalico
-    auto checker = std::make_unique<CheckerMaterial>(); checker->ks = {0.1f, 0.1f, 0.1f}; checker->ka = 0.25f;
-
-    // ---- Cena (tudo no primeiro octante) ----
+    // 1. Monta o cenario completo da praia no 1o octante (objetos, materiais, luzes e camera)
     Scene scene;
-    scene.add(std::make_unique<DemoFloor>(0.0f, 10.0f, checker.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(3.0f, 1.0f, 3.5f), 1.0f, red.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(5.5f, 1.5f, 5.0f), 1.5f, blue.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(7.8f, 0.8f, 3.0f), 0.8f, green.get()));
-    scene.add(std::make_unique<DemoSphere>(glm::vec3(4.2f, 0.5f, 7.5f), 0.5f, gold.get()));
-
-    // ---- Luzes: ambiente, pontual, direcional e spot ----
-    scene.lights.push_back(Light::Ambient({1, 1, 1}, 0.35f));
-    scene.lights.push_back(Light::Point({1.5f, 6.0f, 8.0f}, {1.0f, 0.95f, 0.85f}, 0.75f));
-    scene.lights.push_back(Light::Directional({-0.4f, -1.0f, -0.6f}, {0.55f, 0.65f, 1.0f}, 0.25f));
-    scene.lights.push_back(Light::Spot({9.0f, 7.0f, 9.0f}, glm::vec3(5.5f, 0.5f, 4.5f) - glm::vec3(9.0f, 7.0f, 9.0f),
-                                       10.0f, 22.0f, {1.0f, 0.9f, 0.7f}, 1.2f));
-
-    // ---- Camera ----
     Camera cam;
-    cam.eye = {5.0f, 5.5f, 15.0f};
-    cam.at  = {5.0f, 1.0f, 5.0f};
-    cam.up  = {0, 1, 0};
-    cam.d   = 2.0f;
-    cam.xmin = -1.2f; cam.xmax = 1.2f; cam.ymin = -1.2f; cam.ymax = 1.2f;
+    buildBeachScene(scene, cam, cfg);
 
+    // 2. Renderiza imagem inicial em PPM e valida o Pick no terminal
     Renderer renderer(scene, cfg);
     auto img = renderer.render(cam);
     writePPM(out, img, cfg.width, cfg.height);
     std::printf("Imagem %dx%d (aa=%dx%d, sombras=%s) salva em %s\n", cfg.width, cfg.height,
                 cfg.aa, cfg.aa, cfg.shadows ? "on" : "off", out.c_str());
+
+    HitRecord pickHit;
+    if (renderer.pickInfo(cam, cfg.width / 2, cfg.height / 2, pickHit) && pickHit.pickedObject) {
+        std::printf("Teste PICK no centro (%d, %d) -> Objeto: '%s' | t=%.2f | Ponto=(%.2f, %.2f, %.2f)\n",
+                    cfg.width / 2, cfg.height / 2, pickHit.pickedObject->name.c_str(),
+                    pickHit.t, pickHit.point.x, pickHit.point.y, pickHit.point.z);
+    }
+
+    // 3. Abre a interface grafica interativa (Dear ImGui + OpenGL)
+#ifdef USE_GUI
+    if (useGUI && !useSDL) {
+        return runGUI(scene, cam, renderer, out);
+    }
+#endif
 
 #ifdef USE_SDL
     if (useSDL) {
@@ -82,7 +78,7 @@ int main(int argc, char** argv) {
         SDL_Event e;
         while (run && SDL_WaitEvent(&e)) {
             if (e.type == SDL_QUIT) run = false;
-            else if (e.type == SDL_MOUSEBUTTONDOWN) {   // demonstra o gancho de PICK
+            else if (e.type == SDL_MOUSEBUTTONDOWN) {
                 const void* o = renderer.pick(cam, e.button.x, e.button.y);
                 std::printf("pick (%d,%d) -> %p\n", e.button.x, e.button.y, o);
             }
