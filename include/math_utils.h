@@ -1,5 +1,5 @@
 #pragma once
-#include "my_math.h"
+#include "linear_algebra.h"
 #include <algorithm>
 // ---------------------------------------------------------------------------
 // Matematica 3D via GLM (https://github.com/g-truc/glm), biblioteca header-only.

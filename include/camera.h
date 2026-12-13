@@ -1,6 +1,6 @@
 #pragma once
 #include "ray.h"
-#include "my_math.h"
+#include "linear_algebra.h"
 
 enum class ProjectionType {
     Perspective,   // 3.1: Raios partem de Eye e abrem passando por P_LC
@@ -50,36 +50,43 @@ struct Camera {
         ymin = cy - halfH; ymax = cy + halfH;
     }
 
+    // Deslocamento global para manter toda a praia e horizonte do mar folgados no 1o Octante (x,y,z >= 0)
+    static Vec3 octantCenterOffset() { return {500.0f, 0.0f, 800.0f}; }
+
     // Visao geral padrao da praia em perspectiva
     void setBeachOverview() {
+        Vec3 off = octantCenterOffset();
         projection = ProjectionType::Perspective;
-        eye = {8.0f, 4.0f, 20.0f};
-        at  = {8.0f, 2.0f, 8.0f};
-        setUpPoint({8.0f, 5.0f, 20.0f});
+        eye = Vec3{8.0f, 4.0f, 20.0f} + off;
+        at  = Vec3{8.0f, 2.0f, 8.0f}  + off;
+        setUpPoint(Vec3{8.0f, 5.0f, 20.0f} + off);
         d = 2.0f; xmin = -1.3f; xmax = 1.3f; ymin = -1.3f; ymax = 1.3f;
     }
 
     void setVanishingPoints1() {
+        Vec3 off = octantCenterOffset();
         projection = ProjectionType::Perspective;
-        at  = {6.1f, 1.55f, 12.8f};
-        eye = {6.1f, 1.55f, 18.5f};      // Mesmo X e mesmo Y do At (olhando logo acima da tampa para ver Z convergir!)
-        setUpPoint({6.1f, 2.55f, 18.5f});
+        at  = Vec3{6.1f, 1.55f, 12.8f} + off;
+        eye = Vec3{6.1f, 1.55f, 18.5f} + off;
+        setUpPoint(Vec3{6.1f, 2.55f, 18.5f} + off);
         d = 2.0f; xmin = -1.3f; xmax = 1.3f; ymin = -1.3f; ymax = 1.3f;
     }
 
     void setVanishingPoints2() {
+        Vec3 off = octantCenterOffset();
         projection = ProjectionType::Perspective;
-        at  = {6.8f, 1.55f, 12.8f};
-        eye = {2.8f, 1.55f, 17.5f};      // Mesmo Y (verticais ficam 100% paralelas!), X e Z variam
-        setUpPoint({2.8f, 2.55f, 17.5f});
+        at  = Vec3{6.8f, 1.55f, 12.8f} + off;
+        eye = Vec3{2.8f, 1.55f, 17.5f} + off;
+        setUpPoint(Vec3{2.8f, 2.55f, 17.5f} + off);
         d = 2.0f; xmin = -1.3f; xmax = 1.3f; ymin = -1.3f; ymax = 1.3f;
     }
 
     void setVanishingPoints3() {
+        Vec3 off = octantCenterOffset();
         projection = ProjectionType::Perspective;
-        at  = {6.5f, 0.8f, 12.8f};
-        eye = {3.2f, 5.2f, 16.5f};       // X, Y e Z diferentes (ate as verticais convergem!)
-        setUpPoint({3.2f, 6.2f, 16.5f});
+        at  = Vec3{6.5f, 0.8f, 12.8f} + off;
+        eye = Vec3{3.2f, 5.2f, 16.5f} + off;
+        setUpPoint(Vec3{3.2f, 6.2f, 16.5f} + off);
         d = 2.0f; xmin = -1.3f; xmax = 1.3f; ymin = -1.3f; ymax = 1.3f;
     }
 
