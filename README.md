@@ -33,6 +33,22 @@ Abaixo está uma imagem da cena renderizada:
 - imgui (Interface Gráfica)
 ---
 
+
+## Como Rodar
+
+```bash
+# para abrir direto na interface gráfica
+rm -rf build && cmake -B build -DUSE_SDL=ON && cmake --build build && ./build/raycaster
+
+# para abrir o ppm da imagem renderizada
+rm -rf build && cmake -B build -DUSE_SDL=ON && cmake --build build && ./build/raycaster --sdl
+
+# Caso precise converter alguma imagem da textura(.jpeg, .png, .jpg, etc.) para .ppm (exemplo)
+convert texturas/madeira.jpeg -depth 8 -compress none texturas/madeira.ppm
+```
+
+##
+
 **Universidade Federal do Ceará (UFC)**  
 **Disciplina:** Computação Gráfica I  
 **Professor:** Creto Vidal
