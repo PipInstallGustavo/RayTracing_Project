@@ -144,7 +144,8 @@ void buildBeachScene(Scene& scene, Camera& cam, RenderSettings& cfg) {
     Material* gold     = makePhongMaterial(scene, {0.90f, 0.70f, 0.20f}, {1.0f, 0.9f, 0.5f}, 0.20f, 100.0f);
     Material* whiteMat = makePhongMaterial(scene, {0.92f, 0.92f, 0.95f}, {0.4f, 0.4f, 0.4f}, 0.30f, 32.0f);
     Material* eyeMat   = makePhongMaterial(scene, {0.05f, 0.05f, 0.05f}, {0.8f, 0.8f, 0.8f}, 0.20f, 80.0f);
-    Material* woodMat  = makePhongMaterial(scene, {0.35f, 0.20f, 0.10f}, {0.1f, 0.1f, 0.1f}, 0.25f, 10.0f);
+    // Material* woodMat  = makePhongMaterial(scene, {0.35f, 0.20f, 0.10f}, {0.1f, 0.1f, 0.1f}, 0.25f, 10.0f);
+    Material* woodMat = makeTextureMaterial(scene,"texturas/madeira.ppm",1.0f,{0.1f, 0.1f, 0.1f},0.30f,10.0f);
 
     // Materiais com Textura de Imagem PPM (Item 1.3.3)
     Material* sandBodyMat = makeTextureMaterial(scene, "texturas/areia.ppm",         1.5f, {0.0f, 0.0f, 0.0f}, 0.30f);
